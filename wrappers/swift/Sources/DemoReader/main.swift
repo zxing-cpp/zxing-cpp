@@ -29,8 +29,8 @@ func main() throws {
 		exit(1)
 	}
 
-	let reader = BarcodeReader(formats: formats, tryHarder: !fast, tryRotate: !fast, tryInvert: !fast, tryDownscale: !fast,
-		returnErrors: true )
+	// let reader = BarcodeReader(formats: formats, tryHarder: !fast, tryRotate: !fast, tryInvert: !fast, tryDownscale: !fast,
+	// 	returnErrors: true )
 
 #if canImport(CoreGraphics)
 	print("Reading barcodes from '\(filename)'...")
@@ -45,7 +45,15 @@ func main() throws {
 		exit(1)
 	}
 
-	let barcodes = try reader.read(from: cgImage)
+	// let barcodes = try reader.read(from: cgImage)
+	let barcodes = try readBarcodes(
+		from: ImageView(cgImage: cgImage),
+		formats: formats,
+		tryHarder: !fast,
+		tryRotate: !fast,
+		tryInvert: !fast,
+		tryDownscale: !fast,
+		returnErrors: true)
 
 	if barcodes.isEmpty {
 		print("No barcode found.")

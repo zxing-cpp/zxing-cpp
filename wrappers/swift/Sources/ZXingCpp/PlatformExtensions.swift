@@ -117,8 +117,8 @@ extension Image {
 
 extension Barcode {
 	/// Renders the barcode as a CGImage.
-	public func toCGImage(_ options: WriterOptions? = nil) throws -> CGImage {
-		let image = try toImage(options)
+	public func toCGImage(scale: Int? = nil, rotate: Int? = nil, addHRT: Bool? = nil, addQuietZones: Bool? = nil) throws -> CGImage {
+		let image = try toImage(scale: scale, rotate: rotate, addHRT: addHRT, addQuietZones: addQuietZones)
 		guard let cg = image.cgImage else {
 			throw ZXingError("Failed to create CGImage from barcode image")
 		}
@@ -193,8 +193,8 @@ import UIKit
 
 extension Barcode {
 	/// Renders the barcode as a UIImage.
-	public func toUIImage(_ options: WriterOptions? = nil) throws -> UIImage {
-		let cgImage = try toCGImage(options)
+	public func toUIImage(scale: Int? = nil, rotate: Int? = nil, addHRT: Bool? = nil, addQuietZones: Bool? = nil) throws -> UIImage {
+		let cgImage = try toCGImage(scale: scale, rotate: rotate, addHRT: addHRT, addQuietZones: addQuietZones)
 		return UIImage(cgImage: cgImage)
 	}
 }
@@ -217,8 +217,8 @@ import AppKit
 
 extension Barcode {
 	/// Renders the barcode as an NSImage.
-	public func toNSImage(_ options: WriterOptions? = nil) throws -> NSImage {
-		let cgImage = try toCGImage(options)
+	public func toNSImage(scale: Int? = nil, rotate: Int? = nil, addHRT: Bool? = nil, addQuietZones: Bool? = nil) throws -> NSImage {
+		let cgImage = try toCGImage(scale: scale, rotate: rotate, addHRT: addHRT, addQuietZones: addQuietZones)
 		return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
 	}
 }

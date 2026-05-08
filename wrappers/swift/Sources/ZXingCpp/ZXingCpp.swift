@@ -282,47 +282,34 @@ public class Image {
 
 // MARK: - WriterOptions
 
-/// Options for rendering barcodes to images or SVG.
-public class WriterOptions {
+
+internal class CreatorOptions {
+	internal let _handle: OpaquePointer
+
+	public init(format: BarcodeFormat, options: String? = nil) {
+		_handle = ZXing_CreatorOptions_new(cEnum(format.rawValue))!
+		if let options { options.withCString { ZXing_CreatorOptions_setOptions(_handle, $0) } }
+	}
+
+	deinit { ZXing_CreatorOptions_delete(_handle) }
+}
+
+internal class WriterOptions {
 	internal let _handle: OpaquePointer
 
 	public init() {
 		_handle = ZXing_WriterOptions_new()!
 	}
 
-	public convenience init( scale: Int? = nil,	rotate: Int? = nil,	addHRT: Bool? = nil, addQuietZones: Bool? = nil) {
+	public convenience init( scale: Int? = nil, rotate: Int? = nil, addHRT: Bool? = nil, addQuietZones: Bool? = nil) {
 		self.init()
-		if let scale { self.scale = scale }
-		if let rotate { self.rotate = rotate }
-		if let addHRT { self.addHRT = addHRT }
-		if let addQuietZones { self.addQuietZones = addQuietZones }
+		if let scale { ZXing_WriterOptions_setScale(_handle, Int32(scale)) }
+		if let rotate { ZXing_WriterOptions_setRotate(_handle, Int32(rotate)) }
+		if let addHRT { ZXing_WriterOptions_setAddHRT(_handle, addHRT) }
+		if let addQuietZones { ZXing_WriterOptions_setAddQuietZones(_handle, addQuietZones) }
 	}
 
 	deinit { ZXing_WriterOptions_delete(_handle) }
-
-	/// Scaling factor (>0: pixels per module, <0: target size in pixels).
-	public var scale: Int {
-		get { Int(ZXing_WriterOptions_getScale(_handle)) }
-		set { ZXing_WriterOptions_setScale(_handle, Int32(newValue)) }
-	}
-
-	/// Rotation in degrees (0, 90, 180, or 270).
-	public var rotate: Int {
-		get { Int(ZXing_WriterOptions_getRotate(_handle)) }
-		set { ZXing_WriterOptions_setRotate(_handle, Int32(newValue)) }
-	}
-
-	/// Add human-readable text below linear barcodes.
-	public var addHRT: Bool {
-		get { ZXing_WriterOptions_getAddHRT(_handle) }
-		set { ZXing_WriterOptions_setAddHRT(_handle, newValue) }
-	}
-
-	/// Add quiet zones (white margins) around the barcode.
-	public var addQuietZones: Bool {
-		get { ZXing_WriterOptions_getAddQuietZones(_handle) }
-		set { ZXing_WriterOptions_setAddQuietZones(_handle, newValue) }
-	}
 }
 
 // MARK: - Barcode
@@ -337,24 +324,16 @@ public class Barcode: Equatable, Hashable, @unchecked Sendable {
 
 	/// Creates a barcode from text content.
 	public convenience init(_ text: String, format: BarcodeFormat, options: String? = nil) throws {
-		guard let opts = ZXing_CreatorOptions_new(cEnum(format.rawValue)) else { throw lastError() }
-		defer { ZXing_CreatorOptions_delete(opts) }
-		if let options {
-			options.withCString { ZXing_CreatorOptions_setOptions(opts, $0) }
-		}
-		guard let bc = ZXing_CreateBarcodeFromText(text, 0, opts) else { throw lastError() }
+		let opts = CreatorOptions(format: format, options: options)
+		guard let bc = ZXing_CreateBarcodeFromText(text, 0, opts._handle) else { throw lastError() }
 		self.init(bc)
 	}
 
 	/// Creates a barcode from binary data.
 	public convenience init(bytes: Data, format: BarcodeFormat, options: String? = nil) throws {
-		guard let opts = ZXing_CreatorOptions_new(cEnum(format.rawValue)) else { throw lastError() }
-		defer { ZXing_CreatorOptions_delete(opts) }
-		if let options {
-			options.withCString { ZXing_CreatorOptions_setOptions(opts, $0) }
-		}
+		let opts = CreatorOptions(format: format, options: options)
 		let bc = bytes.withUnsafeBytes { buffer in
-			ZXing_CreateBarcodeFromBytes(buffer.baseAddress, Int32(buffer.count), opts)
+			ZXing_CreateBarcodeFromBytes(buffer.baseAddress, Int32(buffer.count), opts._handle)
 		}
 		guard let bc else { throw lastError() }
 		self.init(bc)
@@ -433,14 +412,16 @@ public class Barcode: Equatable, Hashable, @unchecked Sendable {
 	}
 
 	/// Renders the barcode as an SVG string.
-	public func toSVG(_ options: WriterOptions? = nil) throws -> String {
-		guard let ptr = ZXing_WriteBarcodeToSVG(_handle, options?._handle) else { throw lastError() }
+	public func toSVG(scale: Int? = nil, rotate: Int? = nil, addHRT: Bool? = nil, addQuietZones: Bool? = nil) throws -> String {
+		let options = WriterOptions(scale: scale, rotate: rotate, addHRT: addHRT, addQuietZones: addQuietZones)
+		guard let ptr = ZXing_WriteBarcodeToSVG(_handle, options._handle) else { throw lastError() }
 		return c2s(ptr)
 	}
 
 	/// Renders the barcode as a grayscale image.
-	public func toImage(_ options: WriterOptions? = nil) throws -> Image {
-		guard let ptr = ZXing_WriteBarcodeToImage(_handle, options?._handle) else { throw lastError() }
+	public func toImage(scale: Int? = nil, rotate: Int? = nil, addHRT: Bool? = nil, addQuietZones: Bool? = nil) throws -> Image {
+		let options = WriterOptions(scale: scale, rotate: rotate, addHRT: addHRT, addQuietZones: addQuietZones)
+		guard let ptr = ZXing_WriteBarcodeToImage(_handle, options._handle) else { throw lastError() }
 		return Image(ptr)
 	}
 
@@ -462,7 +443,7 @@ public class Barcode: Equatable, Hashable, @unchecked Sendable {
 /// let reader = BarcodeReader(formats: [.qrCode, .ean13], returnErrors: true)
 /// let barcodes = try reader.read(from: imageView)
 /// ```
-public class BarcodeReader {
+internal class BarcodeReader {
 	internal let _handle: OpaquePointer
 
 	public init() {
@@ -601,5 +582,47 @@ public class BarcodeReader {
 		return (0..<Int32(size)).map { i in
 			Barcode(ZXing_Barcodes_move(barcodes, i)!)
 		}
+	}
+}
+
+public func readBarcodes(from image: ImageView,
+		formats: [BarcodeFormat]? = nil,
+		tryHarder: Bool? = nil,
+		tryRotate: Bool? = nil,
+		tryInvert: Bool? = nil,
+		tryDownscale: Bool? = nil,
+		isPure: Bool? = nil,
+		returnErrors: Bool? = nil,
+		binarizer: Binarizer? = nil,
+		textMode: TextMode? = nil,
+		minLineCount: Int? = nil,
+		maxNumberOfSymbols: Int? = nil,
+		eanAddOnSymbol: EanAddOnSymbol? = nil,
+		validateOptionalChecksum: Bool? = nil) throws -> [Barcode] {
+
+	let opts = ZXing_ReaderOptions_new()!
+	defer { ZXing_ReaderOptions_delete(opts) }
+	if let formats { formats.withCFormats { ptr, count in ZXing_ReaderOptions_setFormats(opts, ptr, count) } }
+	if let tryHarder { ZXing_ReaderOptions_setTryHarder(opts, tryHarder) }
+	if let tryRotate { ZXing_ReaderOptions_setTryRotate(opts, tryRotate) }
+	if let tryInvert { ZXing_ReaderOptions_setTryInvert(opts, tryInvert) }
+	if let tryDownscale { ZXing_ReaderOptions_setTryDownscale(opts, tryDownscale) }
+	if let isPure { ZXing_ReaderOptions_setIsPure(opts, isPure) }
+	if let returnErrors { ZXing_ReaderOptions_setReturnErrors(opts, returnErrors) }
+	if let binarizer { ZXing_ReaderOptions_setBinarizer(opts, cEnum(binarizer.rawValue)) }
+	if let textMode { ZXing_ReaderOptions_setTextMode(opts, cEnum(textMode.rawValue)) }
+	if let minLineCount { ZXing_ReaderOptions_setMinLineCount(opts, Int32(minLineCount)) }
+	if let maxNumberOfSymbols { ZXing_ReaderOptions_setMaxNumberOfSymbols(opts, Int32(maxNumberOfSymbols)) }
+	if let eanAddOnSymbol { ZXing_ReaderOptions_setEanAddOnSymbol(opts, cEnum(eanAddOnSymbol.rawValue)) }
+	if let validateOptionalChecksum { ZXing_ReaderOptions_setValidateOptionalChecksum(opts, validateOptionalChecksum) }
+
+	guard let barcodes = ZXing_ReadBarcodes(image._handle, opts) else { return [] }
+	defer { ZXing_Barcodes_delete(barcodes) }
+
+	let size = ZXing_Barcodes_size(barcodes)
+	guard size > 0 else { return [] }
+
+	return (0..<Int32(size)).map { i in
+		Barcode(ZXing_Barcodes_move(barcodes, i)!)
 	}
 }

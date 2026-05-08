@@ -35,11 +35,11 @@ func main() throws {
 	let barcode = try Barcode(text, format: format, options: options)
 
 	if filename.hasSuffix(".svg") {
-		let svg = try barcode.toSVG(WriterOptions(scale: 5, addHRT: true))
+		let svg = try barcode.toSVG(scale: 5, addHRT: true)
 		try svg.write(toFile: filename, atomically: true, encoding: .utf8)
 	} else {
 #if canImport(CoreGraphics)
-		let cgImage = try barcode.toCGImage(WriterOptions(scale: 4))
+		let cgImage = try barcode.toCGImage(scale: 4)
 
 		let url = URL(fileURLWithPath: filename) as CFURL
 		guard let dest = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil) else {
