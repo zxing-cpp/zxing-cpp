@@ -62,6 +62,41 @@ TEST(CreateBarcodeTest, DXFilmEdgeInversion)
 					}
 }
 
+TEST(CreateBarcodeTest, DXFilmEdgeInvertedRequiresTrailingQuietZone)
+{
+	// An inverted data track ends with white/black/white, followed by a black quiet zone.
+	// Cropping off that quiet zone used to make IsRightGuard read past the pattern row.
+	auto options = ReaderOptions().formats(DXFilmEdge).tryInvert(true).tryRotate(false).tryDownscale(false)
+						 .binarizer(Binarizer::FixedThreshold);
+	// Check both DX variants: without and with a frame number.
+	for (auto text : {"77-2", "77-2/62A"}) {
+		SCOPED_TRACE(text);
+		auto image = WriteBarcodeToImage(CreateBarcodeFromText(text, DXFilmEdge), WriterOptions().scale(5).invert(true));
+
+		// The writer places the clock above the data. On a data row, skip the black right margin
+		// backwards to find the last white pixel of the stop pattern; keep that pixel when cropping.
+		int dataRow = image.height() / 2;
+		int stopEnd = image.width();
+		while (stopEnd > 0 && *image.data(stopEnd - 1, dataRow) == 0)
+			--stopEnd;
+		ASSERT_GT(stopEnd, 0);
+		ASSERT_GT(image.width() - stopEnd, 1);
+
+		// Check if the barcode is readable with different quiet zones past the data track:
+		// Case 1. Full image with big enough quiet zone: the barcode is readable and detected
+		auto result = ReadBarcode(image, options);
+		ASSERT_TRUE(result.isValid());
+		EXPECT_EQ(result.text(), text);
+		EXPECT_TRUE(result.isInverted());
+
+		// Case 2. A quiet zone that is too small past the stop pattern: reject
+		EXPECT_FALSE(ReadBarcode(image.cropped(0, 0, stopEnd + 1, image.height()), options).isValid());
+
+		// Case 3. No quiet zone past the stop pattern: do not read past the end of the row, it should reject safely
+		EXPECT_FALSE(ReadBarcode(image.cropped(0, 0, stopEnd, image.height()), options).isValid());
+	}
+}
+
 TEST(CreateBarcodeTest, DXFilmEdgeInversionDoesNotEnableOtherLinearReaders)
 {
 	for (bool inverted : {false, true}) {
