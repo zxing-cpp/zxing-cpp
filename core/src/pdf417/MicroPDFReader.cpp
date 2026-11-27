@@ -598,13 +598,15 @@ static BarcodeData ScanCandidate(const BitMatrix& image, const Cluster& lraps)
 	std::array<int, 4> rotFamHist = {};
 	Position pos;
 
-	auto checkRAP = [&](int li, int ri) {
+	auto checkRAP = [&](int li, int ri, int* offset = nullptr) {
 		auto rap = RAPPair(li, ri);
 		if (!rap.isValid())
 			return false;
 		// log_l("li: %2d, ri: %2d, ri-li: %2d, fam: %d, offset: %d", li, ri, rap.second - rap.first, rap.family, rap.offset);
 		rotFamHist.at(rap.family/8)++;
 		failedTries = 0;
+		if (offset)
+			*offset += rap.offset;
 		return true;
 	};
 
@@ -643,11 +645,14 @@ static BarcodeData ScanCandidate(const BitMatrix& image, const Cluster& lraps)
 		}
 		ri = ReadRAP(cur, RAP::R);
 
+		bool validRAP;
+		int rapOffset = 0;
 		if (nCols <= 2) {
-			checkRAP(li, ri);
+			validRAP = checkRAP(li, ri, &rapOffset);
 		} else {
-			checkRAP(li, ci);
-			checkRAP(ci, ri);
+			bool validLeftPair = checkRAP(li, ci, &rapOffset);
+			bool validRightPair = checkRAP(ci, ri, &rapOffset);
+			validRAP = validLeftPair && validRightPair;
 		}
 
 		if (ci || ri || cw[0] || cw[1] || cw[2] || cw[3]) {
@@ -685,6 +690,20 @@ static BarcodeData ScanCandidate(const BitMatrix& image, const Cluster& lraps)
 				}
 				else
 					cell.push_back(cw[x]);
+			}
+		}
+
+		if (validRAP && rapOffset) {
+			auto rowDir = normalized(startCur.d);
+			auto span = dot(cur.p - startCur.p, rowDir) / startCur.ms;
+			auto measuredDir = normalized(rowDir - 2. * rapOffset / span * right(rowDir));
+			auto alignment = dot(measuredDir, rowDir);
+			if (alignment > 0.99 && alignment < 0.9999) {
+				constexpr double alpha = 0.8;
+				rowDir = bresenhamDirection(alpha * rowDir + (1. - alpha) * measuredDir);
+				log_t(" new right: %s (offset %d, span %.1f modules -> %4.0fx%4.0f)", ToString(rowDir).c_str(), rapOffset, span,
+					  cur.p.x * 5, cur.p.y * 5);
+				startCur.setDirection(rowDir);
 			}
 		}
 	}
