@@ -6,6 +6,7 @@
 #include "poly.h"
 
 #include <algorithm>
+#include <compare>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -43,6 +44,11 @@ void encode(const Field& field, std::span<const T> data, std::span<T> parity)
 {
 	if (data.empty() || parity.empty())
 		throw std::invalid_argument("Invalid number of data or parity symbols");
+	if (std::ssize(data) + std::ssize(parity) >= field.size())
+		throw std::invalid_argument("Codeword length exceeds field maximum");
+	for (T symbol : data)
+		if (std::cmp_less(symbol, 0) || std::cmp_greater_equal(symbol, field.size()))
+			throw std::invalid_argument("Data symbol out of field range");
 
 	using FT = typename Field::value_type;
 	std::vector<FT> tmp;
@@ -94,6 +100,8 @@ void encode_inplace(const Field& field, R&& codeword, int num_parity)
 	auto data_size = std::ranges::ssize(codeword) - num_parity;
 	if (data_size <= 0 || num_parity <= 0)
 		throw std::invalid_argument("Invalid number of data or parity symbols");
+	if (std::ranges::ssize(codeword) >= field.size())
+		throw std::invalid_argument("Codeword length exceeds field maximum");
 	encode(field, cw.subspan(0, data_size), cw.subspan(data_size));
 }
 

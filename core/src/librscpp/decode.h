@@ -163,6 +163,10 @@ template <typename Field, std::integral T>
 	int cwLen = std::ssize(codeword);
 	int numErasures = std::ssize(erasures);
 
+	if (cwLen >= field.size())
+		throw std::invalid_argument("Codeword length exceeds field maximum");
+	if (numECC < 0 || numECC > cwLen)
+		throw std::invalid_argument("Invalid number of error correction symbols");
 	if (numErasures > numECC)
 		throw std::invalid_argument("Too many erasures to correct");
 	if (std::ranges::any_of(erasures, [cwLen](int e) { return e < 0 || e >= cwLen; }))

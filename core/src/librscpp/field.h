@@ -46,19 +46,22 @@ protected:
 #endif
 		_logTable.resize(size, 0);
 		int x = 1;
-		for (int i = 0; i < size; ++i) {
+		for (int i = 0; i < size - 1; ++i) {
+			if (x == 0 || x >= size || (i > 0 && x == 1))
+				throw std::invalid_argument("Polynomial does not define a primitive field element");
 			_expTable[i] = x;
+			_logTable[x] = i;
 			x = next(x);
 		}
+		if (x != 1)
+			throw std::invalid_argument("Polynomial does not generate the complete field");
+		_expTable[size - 1] = 1;
 
 #ifndef LIBRSCPP_SAVE_MEMORY
 		for (int i = size - 1; i < size * 2; ++i)
 			_expTable[i] = _expTable[i - (size - 1)];
 #endif
 
-		for (int i = 0; i < size - 1; ++i)
-			_logTable[_expTable[i]] = i;
-		// logTable[0] == 0 but this should never be used
 	}
 
 public:
