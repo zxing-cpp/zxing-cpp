@@ -101,7 +101,11 @@ static ECI ParseECIValue(BitSource& bits)
 	if (thirdByte == 0 || thirdByte >= 255)
 		return ECI::Unknown;
 
-	return ECI((firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1);
+	int eci = (firstByte - 192) * 64516 + 16383 + (secondByte - 1) * 254 + thirdByte - 1;
+	if (eci > 999999)
+		return ECI::Unknown;
+
+	return ECI(eci);
 }
 
 /**

@@ -61,10 +61,26 @@ TEST(DMDecodeTest, AsciiError)
 
 	// ASCII accept extra (illegal) unlatch at end
 	EXPECT_FALSE(parse({66, 67, 68, 254}).error());
+}
 
+TEST(DMDecodeTest, EciError)
+{
 	// ECI latch, ECI codeword 0 (invalid), then "a"
 	EXPECT_EQ(parse({241, 0, 98}).error(), Error::Format);
 	EXPECT_EQ(parse({241, 0, 98}).content().bytesECI().asString(), "]d1a");
+
+	// ECI latch, invalid three-word codewords
+	EXPECT_EQ(parse({241, 192, 0, 1}).error(), Error::Format);
+	EXPECT_EQ(parse({241, 192, 255, 1}).error(), Error::Format);
+	EXPECT_EQ(parse({241, 192, 1, 0}).error(), Error::Format);
+	EXPECT_EQ(parse({241, 192, 1, 255}).error(), Error::Format);
+
+	// ECI latch, truncated three-word sequence (invalid)
+	EXPECT_EQ(parse({241, 192}).error(), Error::Format);
+	EXPECT_EQ(parse({241, 192, 1}).error(), Error::Format);
+
+	// ECI latch, ECI codeword above 999999 (invalid)
+	EXPECT_EQ(parse({241, 207, 254, 254}).error(), Error::Format);
 }
 
 // Most of the following examples are taken from the DMHighLevelEncodeTest.cpp tests.
