@@ -10,6 +10,8 @@
 
 #include "gtest/gtest.h"
 
+#include <random>
+
 namespace ZXing::Pdf417 {
 int DecodeMacroBlock(const std::vector<int>& codewords, int codeIndex, PDF417CustomData& customData);
 }
@@ -479,7 +481,7 @@ TEST(PDF417DecoderTest, ECIMultipleByte)
 
 	// ECI 10 Byte ECI 20 "点茗テ" ECI 30 ECI 29 "齄膀赧" ECI 8 ECI 9 "α" ECI 810898 ECI 22 "ђ" ECI 4 Text ShiftByte
 	// "Ź" ECI 811800
-	EXPECT_EQ(decode({ 37, 927, 10, 901, 927, 20, 246, 877, 166, 106, 797, 927, 30, 927, 29, 415, 537, 357, 329, 194,
+	EXPECT_EQ(decode({ 38, 927, 10, 901, 927, 20, 246, 877, 166, 106, 797, 927, 30, 927, 29, 415, 537, 357, 329, 194,
 		927, 8, 927, 9, 225, 926, 899, 898, 927, 22, 0x90, 927, 4, 900, 913, 0xAC, 925, 1 }),
 		L"\u70B9\u8317\u30C6\u9F44\u8180\u8D67\u03B1\u0452\u0179");
 }
@@ -505,9 +507,8 @@ TEST(PDF417DecoderTest, ECIMultipleNumeric)
 
 TEST(PDF417DecoderTest, ECIInvalid)
 {
-	EXPECT_EQ(decode({ 4, 927, 901, 0 }), L""); // non-charset ECI > 899 -> empty text result
-	EXPECT_EQ(Decode({4, 927, 901, 0}).content().bytes, std::vector<uint8_t>({'A', 'A'})); // non-charset ECI > 899 -> ignored in binary result
-	EXPECT_EQ(decode({ 3, 0, 927 }), L"AA"); // Malformed ECI at end silently ignored
+	EXPECT_FALSE(valid({ 4, 927, 901, 0 })); // non-charset ECI operand
+	EXPECT_FALSE(valid({ 3, 0, 927 })); // malformed ECI at end
 }
 
 TEST(PDF417DecoderTest, ECIMacroOptionalNumeric)
@@ -533,16 +534,16 @@ TEST(PDF417DecoderTest, ECIMacroOptionalNumeric)
 TEST(PDF417DecoderTest, ECIGeneralPurpose)
 {
 	// 2-byte
-	EXPECT_EQ(decode({ 5, 926, 10, 10, 0 }), L"AA"); // All General Purpose ECIs silently ignored
-	EXPECT_TRUE(valid({ 4, 0, 926, 10 })); // Malformed ECI at end silently ignored
-	EXPECT_TRUE(valid({ 3, 0, 926 })); // Malformed ECI at end silently ignored
+	EXPECT_EQ(decode({ 5, 926, 10, 10, 0 }), L"AA");
+	EXPECT_FALSE(valid({ 4, 0, 926, 10 })); // Missing one operand
+	EXPECT_FALSE(valid({ 3, 0, 926 })); // Missing both operands
 }
 
 TEST(PDF417DecoderTest, ECIUserDefined)
 {
 	// 1-byte
-	EXPECT_EQ(decode({ 4, 925, 10, 0 }), L"AA"); // All User Defined ECIs silently ignored
-	EXPECT_TRUE(valid({ 3, 0, 925 })); // Malformed ECI at end silently ignored
+	EXPECT_EQ(decode({ 4, 925, 10, 0 }), L"AA");
+	EXPECT_FALSE(valid({ 3, 0, 925 })); // Missing operand
 }
 
 TEST(PDF417DecoderTest, ReaderInit)
@@ -590,4 +591,137 @@ TEST(PDF417DecoderTest, BytesECI)
 	EXPECT_EQ(Decode({ 2, 0 }).content().bytesECI(), ByteArray("]L2AA"));
 	// ECI 4 ("AA")
 	EXPECT_EQ(Decode({ 4, 927, 4, 0 }).content().bytesECI(), ByteArray("]L1\\000004AA"));
+}
+
+TEST(PDF417DecoderTest, MalformedInputArrays)
+{
+	std::vector<std::vector<int>> invalidInputs = {
+		{},
+		{ 0 },
+		{ 0, 900 },
+		{ -1, 65 },
+		{ 1 },
+		{ 1, 900 },
+		{ 1, 921 },
+		{ 5, 65 },
+		{ 3, 840, -1 },
+		{ 3, 65, 929 },
+		{ 2, 900 },
+		{ 2, 901 },
+		{ 2, 902 },
+		{ 2, 913 },
+		{ 2, 921 },
+		{ 2, 922 },
+		{ 2, 923 },
+		{ 2, 924 },
+		{ 2, 925 },
+		{ 2, 926 },
+		{ 2, 927 },
+		{ 2, 928 },
+	};
+
+	for (size_t i = 0; i < invalidInputs.size(); ++i) {
+		SCOPED_TRACE(i);
+		EXPECT_FALSE(valid(invalidInputs[i])) << "unexpectedly accepted malformed input";
+	}
+}
+
+TEST(PDF417DecoderTest, MalformedModeShiftOperands)
+{
+	std::vector<std::vector<int>> invalidInputs = {
+		{ 4, 65, 913, 900 },
+		{ 4, 65, 913, 928 },
+		{ 4, 65, 913, 256 },
+		{ 5, 901, 65, 913, 900 },
+		{ 5, 901, 65, 913, 256 },
+		{ 5, 902, 1, 200, 913 },
+		{ 6, 902, 1, 200, 913, 900 },
+		{ 4, 901, 65, 300 },
+	};
+
+	for (size_t i = 0; i < invalidInputs.size(); ++i) {
+		SCOPED_TRACE(i);
+		EXPECT_FALSE(valid(invalidInputs[i])) << "unexpectedly accepted mode shift or byte operand";
+	}
+}
+
+TEST(PDF417DecoderTest, MalformedECIOperands)
+{
+	std::vector<std::vector<int>> invalidInputs = {
+		{ 3, 65, 925 },
+		{ 4, 65, 925, 900 },
+		{ 3, 65, 926 },
+		{ 4, 65, 926, 0 },
+		{ 5, 65, 926, 0, 900 },
+		{ 4, 901, 65, 925 },
+		{ 5, 901, 65, 926, 0 },
+		{ 5, 902, 1, 200, 925 },
+		{ 6, 902, 1, 200, 926, 0 },
+	};
+
+	for (size_t i = 0; i < invalidInputs.size(); ++i) {
+		SCOPED_TRACE(i);
+		EXPECT_FALSE(valid(invalidInputs[i])) << "unexpectedly accepted malformed ECI";
+	}
+}
+
+TEST(PDF417DecoderTest, MalformedMacroBlocks)
+{
+	std::vector<std::vector<int>> invalidInputs = {
+		{ 6, 928, 111, 900, 17, 53 },
+		{ 6, 928, 111, 100, 928, 53 },
+		{ 9, 928, 111, 103, 17, 53, 922, 922, 900 },
+		{ 10, 928, 111, 103, 17, 53, 922, 923, 0, 65 },
+		{ 10, 928, 111, 100, 17, 53, 900, 65, 900, 900 },
+		{ 20, 928, 111, 100, 17 },
+	};
+
+	for (size_t i = 0; i < invalidInputs.size(); ++i) {
+		const auto& input = invalidInputs[i];
+		SCOPED_TRACE(i);
+		PDF417CustomData customData;
+		try {
+			DecodeMacroBlock(input, 2, customData);
+			ADD_FAILURE() << "unexpectedly accepted malformed macro block";
+		} catch (const Error& error) {
+			EXPECT_EQ(error.type(), Error::Format);
+		} catch (...) {
+			ADD_FAILURE() << "malformed macro block threw a non-Format error";
+		}
+	}
+}
+
+TEST(PDF417DecoderTest, MalformedInputFuzz)
+{
+	std::mt19937 random(0x5eed1234);
+	const std::vector<int> interesting = {
+		-1, 0, 1, 26, 27, 28, 29, 65, 200, 255, 256, 899,
+		900, 901, 902, 903, 913, 921, 922, 923, 924, 925, 926, 927, 928, 929
+	};
+
+	for (int trial = 0; trial < 200; ++trial) {
+		std::vector<int> codewords(random() % 25);
+		if (!codewords.empty()) {
+			codewords[0] = random() % 10 == 0 ? int(random() % (codewords.size() + 5)) - 2
+													  : int(random() % codewords.size()) + 1;
+			for (size_t i = 1; i < codewords.size(); ++i)
+				codewords[i] = random() % 2 ? interesting[random() % interesting.size()] : int(random() % 929);
+		}
+
+		Decode(codewords);
+
+		if (!codewords.empty()) {
+			PDF417CustomData customData;
+			int codeIndex = int(random() % 5) - 1;
+			try {
+				DecodeMacroBlock(codewords, codeIndex, customData);
+			} catch (const Error& error) {
+				EXPECT_EQ(error.type(), Error::Format);
+			} catch (const std::exception& exception) {
+				ADD_FAILURE() << "fuzzed macro block threw std::exception: " << exception.what();
+			} catch (...) {
+				ADD_FAILURE() << "fuzzed macro block threw an unknown non-Format error";
+			}
+		}
+	}
 }

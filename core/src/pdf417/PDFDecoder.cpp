@@ -97,19 +97,18 @@ static int ProcessECI(const std::vector<int>& codewords, int codeIndex, const in
 	if (!IsECI(code))
 		return codeIndex;
 
-	if (codeIndex >= length)
-		return codeIndex; // throw FormatError(); TODO: check why there are unit tests that expect this to be silently ignored
+	int paramCount = code == ECI_GENERAL_PURPOSE ? 2 : 1;
+	if (codeIndex < 0 || codeIndex + paramCount > length)
+		throw FormatError();
 
-	if (code == ECI_CHARSET) {
-		result.switchEncoding(ECI(codewords[codeIndex++]));
-	} else {
-		int paramCount = code == ECI_GENERAL_PURPOSE ? 2 : 1;
-		if (codeIndex + paramCount > length)
-			return codeIndex; // throw FormatError(); TODO: check why there are unit tests that expect this to be silently ignored
-		codeIndex += paramCount; // Don't currently handle non-character set ECIs so just ignore
-	}
+	for (int i = 0; i < paramCount; ++i)
+		if (codewords[codeIndex + i] >= TEXT_COMPACTION_MODE_LATCH)
+			throw FormatError();
 
-	return codeIndex;
+	if (code == ECI_CHARSET)
+		result.switchEncoding(ECI(codewords[codeIndex]));
+
+	return codeIndex + paramCount;
 }
 
 /**
@@ -241,15 +240,16 @@ static void DecodeTextCompaction(const std::vector<int>& textCompactionData, int
 static int ProcessTextECI(std::vector<int>& textCompactionData, int& index, const std::vector<int>& codewords, int codeIndex,
 						  const int code)
 {
+	int paramCount = code == ECI_GENERAL_PURPOSE ? 2 : 1;
+
 	textCompactionData[index++] = code;
-	if (codeIndex < codewords[0]) {
-		textCompactionData[index++] = codewords[codeIndex++];
-		if (codeIndex < codewords[0] && code == ECI_GENERAL_PURPOSE) {
-			textCompactionData[index++] = codewords[codeIndex++];
-		}
+	for (int i = codeIndex; i < codeIndex + paramCount; ++i) {
+		if (i >= codewords[0] || codewords[i] >= TEXT_COMPACTION_MODE_LATCH)
+			throw FormatError();
+		textCompactionData[index++] = codewords[i];
 	}
 
-	return codeIndex;
+	return codeIndex + paramCount;
 }
 
 /**
@@ -290,8 +290,9 @@ static int TextCompaction(const std::vector<int>& codewords, int codeIndex, Cont
 				while (codeIndex < codewords[0] && IsECI(codewords[codeIndex])) {
 					codeIndex = ProcessTextECI(textCompactionData, index, codewords, codeIndex + 1, codewords[codeIndex]);
 				}
-				if (codeIndex < codewords[0])
-					textCompactionData[index++] = codewords[codeIndex++]; // Byte to shift
+				if (codeIndex >= codewords[0] || codewords[codeIndex] > 255)
+					throw FormatError();
+				textCompactionData[index++] = codewords[codeIndex++]; // Byte to shift
 				break;
 			case ECI_CHARSET:
 			case ECI_GENERAL_PURPOSE:
@@ -419,6 +420,8 @@ static int ByteCompaction(int mode, const std::vector<int>& codewords, int codeI
 	}
 
 	for (int i = 0; i < trailingCount && codeIndex < codewords[0]; i++) {
+		if (codewords[codeIndex] > 255)
+			throw FormatError();
 		result.push_back((uint8_t)codewords[codeIndex++]);
 		// Deal with inter-byte ECIs
 		codeIndex = ProcessByteECIs(codewords, codeIndex, result);
@@ -473,6 +476,13 @@ Remove leading 1 =>  Result is 000213298174000
 */
 static std::string DecodeBase900toBase10(const std::vector<int>& codewords, int endIndex, int count)
 {
+	if (count < 1 || count > 16 || endIndex < count || endIndex > Size(codewords))
+		throw FormatError();
+
+	for (int i = endIndex - count; i < endIndex; ++i)
+		if (codewords[i] >= 900)
+			throw FormatError();
+
 	// Table containing values for the exponent of 900.
 	static const auto EXP900 = []() {
 		std::array<BigInteger, 16> table = {1, 900};
@@ -480,8 +490,6 @@ static std::string DecodeBase900toBase10(const std::vector<int>& codewords, int 
 			table[i] = table[i - 1] * 900;
 		return table;
 	}();
-
-	assert(count <= 16);
 
 	BigInteger result;
 	for (int i = 0; i < count; i++)
@@ -574,21 +582,23 @@ int DecodeMacroOptionalNumericField(const std::vector<int>& codewords, int codeI
 ZXING_EXPORT_TEST_ONLY
 int DecodeMacroBlock(const std::vector<int>& codewords, int codeIndex, PDF417CustomData& customData)
 {
-	// we must have at least two codewords left for the segment index
-	if (codeIndex + NUMBER_OF_SEQUENCE_CODEWORDS > codewords[0])
+	if (codewords.empty())
+		throw FormatError();
+
+	int maxLength = codewords[0];
+	if (maxLength < 1 || maxLength > Size(codewords) || codeIndex < 0
+		|| codeIndex + NUMBER_OF_SEQUENCE_CODEWORDS > maxLength)
 		throw FormatError();
 
 	std::string strBuf = DecodeBase900toBase10(codewords, codeIndex += NUMBER_OF_SEQUENCE_CODEWORDS, NUMBER_OF_SEQUENCE_CODEWORDS);
-
-	customData.segmentIndex = std::stoi(strBuf);
+	if (std::from_chars(strBuf.data(), strBuf.data() + strBuf.size(), customData.segmentIndex).ec != std::errc())
+		throw FormatError();
 
 	// Decoding the fileId codewords as 0-899 numbers, each 0-filled to width 3. This follows the spec
 	// (See ISO/IEC 15438:2015 Annex H.6) and preserves all info, but some generators (e.g. TEC-IT) write
 	// the fileId using text compaction, so in those cases the fileId will appear mangled.
 	std::string fileId;
-	for (; codeIndex < codewords[0] && codewords[codeIndex] != MACRO_PDF417_TERMINATOR
-		   && codewords[codeIndex] != BEGIN_MACRO_PDF417_OPTIONAL_FIELD;
-		 codeIndex++) {
+	for (; codeIndex < codewords[0] && codewords[codeIndex] < TEXT_COMPACTION_MODE_LATCH; codeIndex++) {
 		fileId += ToString(codewords[codeIndex], 3);
 	}
 	customData.fileId = std::move(fileId);
@@ -629,11 +639,16 @@ int DecodeMacroBlock(const std::vector<int>& codewords, int codeIndex, PDF417Cus
 			}
 			break;
 		}
-		case MACRO_PDF417_TERMINATOR: {
+		case MACRO_PDF417_TERMINATOR:
 			codeIndex++;
 			customData.isLastSegment = true;
+			[[fallthrough]];
+		case TEXT_COMPACTION_MODE_LATCH:
+			while (codeIndex < codewords[0]) {
+				if (codewords[codeIndex++] != TEXT_COMPACTION_MODE_LATCH)
+					throw FormatError();
+			}
 			break;
-		}
 		default: throw FormatError();
 		}
 	}
@@ -654,6 +669,9 @@ int DecodeMacroBlock(const std::vector<int>& codewords, int codeIndex, PDF417Cus
 DecoderResult Decode(const std::vector<int>& codewords, bool microPDF417)
 {
 	if (codewords.empty() || codewords[0] < 1 || codewords[0] > Size(codewords))
+		return FormatError();
+
+	if (std::any_of(codewords.begin() + 1, codewords.begin() + codewords[0], [](int c) { return c < 0 || c > 928; }))
 		return FormatError();
 
 	Content result;
