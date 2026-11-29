@@ -82,6 +82,11 @@ std::string ToSVG(const BitMatrix& matrix, bool invert)
 	return ToSVG(ImageView(matrix.row(0).begin(), matrix.width(), matrix.height(), ImageFormat::Lum), invert);
 }
 
+std::string ToSVG(const BitMatrix& matrix)
+{
+	return ToSVG(matrix, false);
+}
+
 BitMatrix ParseBitMatrix(const std::string& str, char one, bool expectSpace)
 {
 	auto lineLength = str.find('\n');
