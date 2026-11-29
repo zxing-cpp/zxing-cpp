@@ -102,21 +102,10 @@ TEST(QRDecodedBitStreamParserTest, SymbologyIdentifier)
 	EXPECT_EQ(result.symbologyIdentifier(), "]Q3");
 	EXPECT_EQ(result.text(), L"2001"); // "(20)01"
 
-	// GS1 "NUM(4) 2001 FNC1(1st) 301" - FNC1(1st) can occur anywhere (this actually violates the specification)
-	result = DecodeBitStream({0x10, 0x10, 0xC8, 0x15, 0x10, 0x0D, 0x2D, 0x00}, version, ecLevel);
-	EXPECT_EQ(result.symbologyIdentifier(), "]Q3");
-	EXPECT_EQ(result.text(), L"2001301"); // "(20)01(30)1"
-
 	// AIM "FNC1(2nd) 99 (0x63) ANUM(1) A"
 	result = DecodeBitStream({0x96, 0x32, 0x00, 0x94, 0x00}, version, ecLevel);
 	EXPECT_EQ(result.symbologyIdentifier(), "]Q5");
 	EXPECT_EQ(result.text(), L"99A");
-
-	// AIM "BYTE(1) A FNC1(2nd) 99 (0x63) BYTE(1) B" - FNC1(2nd) can occur anywhere
-	// Disabled this test, since this violates the specification and the code does support it anymore
-//	result = DecodeBitStream({0x40, 0x14, 0x19, 0x63, 0x40, 0x14, 0x20, 0x00}, version, ecLevel, "");
-//	EXPECT_EQ(result.symbologyIdentifier(), "]Q5");
-//	EXPECT_EQ(result.text(), L"99AB"); // Application Indicator prefixed to data
 
 	// AIM "FNC1(2nd) A (100 + 61 = 0xA5) ANUM(1) B"
 	result = DecodeBitStream({0x9A, 0x52, 0x00, 0x96, 0x00}, version, ecLevel);
@@ -127,10 +116,95 @@ TEST(QRDecodedBitStreamParserTest, SymbologyIdentifier)
 	result = DecodeBitStream({0x9C, 0x52, 0x00, 0x96, 0x00}, version, ecLevel);
 	EXPECT_EQ(result.symbologyIdentifier(), "]Q5");
 	EXPECT_EQ(result.text(), L"aB");
+}
+
+TEST(QRDecodedBitStreamParserTest, SpecComplianceValidation)
+{
+	const Version& version = *Version::Model2(1);
+	const ErrorCorrectionLevel ecLevel = ErrorCorrectionLevel::Medium;
+	DecoderResult result;
+
+	// Duplicate FNC1 and FNC1 after data must fail.
+	EXPECT_FALSE(DecodeBitStream({0x50, 0x50, 0x00}, version, ecLevel).isValid());
+	EXPECT_FALSE(DecodeBitStream({0x10, 0x00, 0x50, 0x00}, version, ecLevel).isValid());
+
+	// GS1 "NUM(4) 2001 FNC1(1st) 301" - FNC1(1st) can occur anywhere (this actually violates the specification)
+	result = DecodeBitStream({0x10, 0x10, 0xC8, 0x15, 0x10, 0x0D, 0x2D, 0x00}, version, ecLevel);
+	// EXPECT_EQ(result.symbologyIdentifier(), "]Q3");
+	// EXPECT_EQ(result.text(), L"2001301"); // "(20)01(30)1"
+	EXPECT_FALSE(result.isValid());
+
+	// AIM "BYTE(1) A FNC1(2nd) 99 (0x63) BYTE(1) B" - FNC1(2nd) can occur anywhere (this violates the specification)
+	result = DecodeBitStream({0x40, 0x14, 0x19, 0x63, 0x40, 0x14, 0x20, 0x00}, version, ecLevel);
+	// EXPECT_EQ(result.symbologyIdentifier(), "]Q5");
+	// EXPECT_EQ(result.text(), L"99AB"); // Application Indicator prefixed to data
+	EXPECT_FALSE(result.isValid());
 
 	// Bad AIM Application Indicator "FNC1(2nd) @ (0xA4) ANUM(1) B"
 	result = DecodeBitStream({0x9A, 0x42, 0x00, 0x96, 0x00}, version, ecLevel);
 	EXPECT_FALSE(result.isValid());
+
+	auto invalidHanziSubset = [] {
+		BitArray ba;
+		ba.appendBits(0x0D, 4);
+		ba.appendBits(0x02, 4);
+		ba.appendBits(0x01, 8);
+		ba.appendBits(0x03C1, 13);
+		return ba.toBytes();
+	}();
+	EXPECT_FALSE(DecodeBitStream(std::move(invalidHanziSubset), version, ecLevel).isValid());
+
+	auto invalidHanziCodeword = [] {
+		BitArray ba;
+		ba.appendBits(0x0D, 4);
+		ba.appendBits(0x01, 4);
+		ba.appendBits(0x01, 8);
+		ba.appendBits(0x005F, 13);
+		return ba.toBytes();
+	}();
+	EXPECT_FALSE(DecodeBitStream(std::move(invalidHanziCodeword), version, ecLevel).isValid());
+
+	auto invalidKanjiTrail = [] {
+		BitArray ba;
+		ba.appendBits(0x08, 4);
+		ba.appendBits(0x01, 8);
+		ba.appendBits(0x003F, 13);
+		return ba.toBytes();
+	}();
+	EXPECT_FALSE(DecodeBitStream(std::move(invalidKanjiTrail), version, ecLevel).isValid());
+
+	auto overlongEci = [] {
+		BitArray ba;
+		ba.appendBits(0x07, 4);
+		ba.appendBits(0x80, 8);
+		ba.appendBits(26, 8);
+		return ba.toBytes();
+	}();
+	EXPECT_FALSE(DecodeBitStream(std::move(overlongEci), version, ecLevel).isValid());
+
+	auto invalidStructuredAppend = [] {
+		BitArray ba;
+		ba.appendBits(0x03, 4);
+		ba.appendBits(0x32, 8);
+		ba.appendBits(0xAB, 8);
+		ba.appendBits(0x04, 4); // Byte mode
+		ba.appendBits(0x01, 8); // one byte
+		ba.appendBits('A', 8);
+		return ba.toBytes();
+	}();
+	EXPECT_FALSE(DecodeBitStream(std::move(invalidStructuredAppend), version, ecLevel).isValid());
+
+	auto duplicateStructuredAppend = [] {
+		BitArray ba;
+		ba.appendBits(0x03, 4);
+		ba.appendBits(0x12, 8);
+		ba.appendBits(0xAA, 8);
+		ba.appendBits(0x03, 4);
+		ba.appendBits(0x12, 8);
+		ba.appendBits(0xAA, 8);
+		return ba.toBytes();
+	}();
+	EXPECT_FALSE(DecodeBitStream(std::move(duplicateStructuredAppend), version, ecLevel).isValid());
 }
 
 TEST(QRDecodedBitStreamParserTest, GS1PercentGS)
