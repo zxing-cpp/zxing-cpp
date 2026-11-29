@@ -351,7 +351,7 @@ static void runBlackBoxTestDirectory(const fs::path& directory)
 		for (auto& test : tests)
 			futures.push_back(std::async(std::launch::async, [&] { test.run(mode); }));
 		for (auto& f : futures)
-			f.wait();
+			f.get();
 #else
 		for (auto& test : tests)
 			test.run(mode);
