@@ -99,6 +99,7 @@ if (ZXING_WRITERS MATCHES "ON|NEW|BOTH")
 target_sources (UnitTest PRIVATE
     CreateBarcodeTest.cpp
     TextEncoderTest.cpp
+    WriteBarcodeTest.cpp
 )
 endif()
 

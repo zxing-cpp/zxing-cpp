@@ -109,7 +109,7 @@ static Image ToImage(BitMatrix bits, bool isLinearCode, const WriterOptions& opt
 		symbol.rotate180();
 	if (opts.rotate() % 180 == 90)
 		symbol.rotate90();
-	auto bitmap = ToMatrix<uint8_t>(symbol);
+	auto bitmap = opts.invert() ? ToMatrix<uint8_t>(symbol, 0xff, 0) : ToMatrix<uint8_t>(symbol);
 	auto iv = Image(symbol.width(), symbol.height());
 	std::memcpy(const_cast<uint8_t*>(iv.data()), bitmap.data(), iv.width() * iv.height());
 	return iv;
