@@ -22,8 +22,9 @@ std::string ToSVG(ImageView iv, bool invert)
 
 	// don't use std::ostringstream, see #1151
 	std::string res = StrCat(R"(<?xml version="1.0" encoding="UTF-8"?>)", "\n",
-							 R"(<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 )", std::to_string(iv.width()),
-							 ' ', std::to_string(iv.height()), R"(" stroke="none">)", "\n", "<path d=\"");
+							 R"(<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width=")", std::to_string(iv.width()),
+							 R"(" height=")", std::to_string(iv.height()), R"(" viewBox="0 0 )", std::to_string(iv.width()), ' ',
+							 std::to_string(iv.height()), R"(" stroke="none">)", "\n<path d=\"");
 	res.reserve(res.size() + iv.width() * iv.height() * 16);
 
 	for (int y = 0; y < iv.height(); ++y)
