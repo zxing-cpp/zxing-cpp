@@ -1,5 +1,6 @@
 /*
 * Copyright 2016 Nu-book Inc.
+* Copyright 2026 Axel Waggershauser
 */
 // SPDX-License-Identifier: Apache-2.0
 
@@ -167,7 +168,7 @@ int main(int argc, char* argv[])
 	}
 
 	try {
-#if 1
+#ifndef USE_OLD_WRITER_API
 		auto cOpts = CreatorOptions(cli.format, cli.options);
 		auto barcode = cli.inputIsFile ? CreateBarcodeFromBytes(ReadFile(cli.input), cOpts) : CreateBarcodeFromText(cli.input, cOpts);
 
@@ -218,7 +219,7 @@ int main(int argc, char* argv[])
 #ifndef USE_OLD_WRITER_API
 			success = (std::ofstream(cli.outPath) << WriteBarcodeToSVG(barcode, wOpts)).good();
 #else
-			success = (std::ofstream(cli.outPath) << ToSVG(matrix)).good();
+			success = (std::ofstream(cli.outPath) << ToSVG(matrix, cli.invert)).good();
 #endif
 		}
 
