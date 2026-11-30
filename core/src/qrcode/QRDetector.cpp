@@ -924,13 +924,14 @@ DetectorResults SampleRMQR(const BitMatrix& image, const ConcentricPattern& fp)
 	apP.set(0, 0, mod2Pix(centered(PointI{0, 0})));         // tl fp corner
 	apP.set(0, 1, mod2Pix(centered(PointI{0, dim.y - 1}))); // bl fp corner
 	if (dim.y > 9)
-		apP.set(0, 1,
-				grid.at({0, dim.y - 1}, {1, -1})
-					.find({ // bl corner finder pattern
-						{"ru", B, {}, 2},
-						{"ru", W, {-1, 1}, R},
-						{"ld", WB, {1, -1}, 1},
-					}));
+		if (auto bl = grid.at({0, dim.y - 1}, {1, -1})
+						  .find({
+							  // bl corner finder pattern
+							  {"ru", B, {}, 2},
+							  {"ru", W, {-1, 1}, R},
+							  {"ld", WB, {1, -1}, 1},
+						  }))
+			apP.set(0, 1, bl);
 
 	for (int i = 1; i < Size(apM) - 1; ++i) {
 		auto tr = grid.at({apM[i], 0}, {0, 2})
