@@ -276,9 +276,10 @@ static Clusters FindCandidates(const BitMatrix& image, bool tryHarder, bool reve
 	if (height < 4 || width < 27)
 		return {};
 
-	int minClusterSize = 4;                                             // shortest MicroPDF417 has 4 rows
-	int margin = tryHarder ? std::min(8, height / 44) : height / 4;     // tallest MicroPDF417 has 44 rows
-	int skip = tryHarder ? 8 : std::max((height - 2 * margin) / 32, 8); // shortest MicroPDF417 symbol is 8 pixels high
+	int minClusterSize = 4;                                         // shortest MicroPDF417 has 4 rows
+	int margin = tryHarder ? std::min(8, height / 44) : height / 4; // tallest MicroPDF417 has 44 rows
+	int minSkip = std::clamp(height / 44 * 2, 2, 8);                // support modSize==1 symbols in isPure situations
+	int skip = tryHarder ? minSkip : std::max((height - 2 * margin) / 32, minSkip);
 
 	PatternRow row;
 	Clusters res;
@@ -573,6 +574,8 @@ static BarcodeData ScanCandidate(const BitMatrix& image, const Cluster& lraps)
 	BitMatrixModuleCursorF startCur(image, centered(lraps.front()), bresenhamDirection(lineR.normal()),
 									lraps.front().width / (10. + 17. * LRAP_WITH_CW));
 	startCur.step(-1);
+	if (!startCur.isIn()) // no-quiet-zone situation
+		startCur.step(1);
 	// adjust module size taking the angle between x-axis and lineR.normal() into account (tan(alpha)^2)
 	startCur.ms *= 1.0 / (1 + std::min(std::pow(startCur.d.x, 2), std::pow(startCur.d.y, 2)));
 
