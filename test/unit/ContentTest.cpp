@@ -109,7 +109,10 @@ TEST(ContentTest, GuessEncoding)
 		expectEncoding("3 m" "\xB2", CharacterSet::ISO8859_1);
 		expectEncoding("\xB1\xB2", CharacterSet::ISO8859_1);
 
-		// Shift_JIS evidence should still win for a longer kana run and valid double-byte text.
+		// Shift_JIS evidence should also win for short valid double-byte text.
+		expectEncoding("\xE4\x95", CharacterSet::Shift_JIS);
+
+		// Longer kana runs and valid double-byte text remain Shift_JIS evidence.
 		expectEncoding("\xC3\xBD\xC4", CharacterSet::Shift_JIS);
 		expectEncoding("\x93\x8C\x8B\x9E\x81\x40\x89\x77", CharacterSet::Shift_JIS);
 		expectEncoding("\x81\xFC", CharacterSet::Shift_JIS);

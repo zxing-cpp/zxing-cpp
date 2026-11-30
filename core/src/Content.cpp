@@ -290,6 +290,7 @@ CharacterSet GuessTextEncoding(ByteView bytes, CharacterSet fallback = Character
 				canBeShiftJIS = false;
 				continue;
 			}
+			canBeISO88591 &= bytes[i] < 0x80 || bytes[i] > 0x9F; // C1 range check for the tail bytes as well (see above)
 			hasShiftJISC1Lead |= value <= 0x9F;
 			sjisKatakanaRun = 0;
 			if (++sjisDoubleByteRun > sjisMaxDoubleBytesWordLength)
