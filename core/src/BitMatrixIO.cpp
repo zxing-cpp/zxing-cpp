@@ -80,6 +80,9 @@ std::string ToString(const BitMatrix& matrix, bool inverted)
 
 std::string ToSVG(const BitMatrix& matrix, bool invert)
 {
+	if (matrix.empty())
+		return {};
+
 	// The ImageView interprets 0 as black, while the BitMatrix uses 0 for "not set", so we invert the value of invert.
 	return ToSVG(ImageView(matrix.row(0).begin(), matrix.width(), matrix.height(), ImageFormat::Lum), !invert);
 }
