@@ -370,6 +370,7 @@ TEST(CreateBarcodeTest, CreatorOptions)
 	auto bcEEM = CreateBarcodeFromText("\\^A123456", {Code128, "extraEscapeMode"});
 	EXPECT_EQ(bc.text(), "123456");
 	EXPECT_EQ(bcEEM.text(), "123456");
+	EXPECT_EQ(bc.extra("tExTpLaIn"), "123456");
 	EXPECT_LT(bc.symbol().width(), bcEEM.symbol().width());
 #endif // ZXING_ENABLE_1D
 

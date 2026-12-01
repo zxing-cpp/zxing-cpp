@@ -150,7 +150,7 @@ zint_symbol* Barcode::zint() const
 
 std::string Barcode::extra(std::string_view key) const
 {
-	if (key == "ALL") {
+	if (IsEqualIgnoreCase(key, "ALL")) {
 		if (format() == BarcodeFormat::None)
 			return {};
 		auto res = StrCat(
@@ -168,24 +168,24 @@ std::string Barcode::extra(std::string_view key) const
 	}
 
 	// clang-format off
-	if (key == "TextPlain")        return text(TextMode::Plain);
-	if (key == "TextHRI")          return text(TextMode::HRI);
-	if (key == "TextECI")          return text(TextMode::ECI);
-	if (key == "TextEscaped")      return text(TextMode::Escaped);
-	if (key == "TextHex")          return text(TextMode::Hex);
-	if (key == "Format")           return ToString(format());
-	if (key == "ContentType")      return ToString(contentType());
-	if (key == "Position")         return ToString(position());
-	if (key == "Rotation")         return std::to_string(rotation());
-	if (key == "HasECI")           return hasECI() ? "true" : "false";
-	if (key == "Identifier")       return symbologyIdentifier();
-	if (key == "IsMirrored")       return isMirrored() ? "true" : "false";
-	if (key == "IsInverted")       return isInverted() ? "true" : "false";
-	if (key == "IsPartOfSequence") return isPartOfSequence() ? "true" : "false";
-	if (key == "IsLastInSequence") return isLastInSequence() ? "true" : "false";
-	if (key == "SequenceId")       return sequenceId();
-	if (key == "SequenceIndex")    return std::to_string(sequenceIndex());
-	if (key == "SequenceSize")     return std::to_string(sequenceSize());
+	if (IsEqualIgnoreCase(key, "TextPlain"))        return text(TextMode::Plain);
+	if (IsEqualIgnoreCase(key, "TextHRI"))          return text(TextMode::HRI);
+	if (IsEqualIgnoreCase(key, "TextECI"))          return text(TextMode::ECI);
+	if (IsEqualIgnoreCase(key, "TextEscaped"))      return text(TextMode::Escaped);
+	if (IsEqualIgnoreCase(key, "TextHex"))          return text(TextMode::Hex);
+	if (IsEqualIgnoreCase(key, "Format"))           return ToString(format());
+	if (IsEqualIgnoreCase(key, "ContentType"))      return ToString(contentType());
+	if (IsEqualIgnoreCase(key, "Position"))         return ToString(position());
+	if (IsEqualIgnoreCase(key, "Rotation"))         return std::to_string(rotation());
+	if (IsEqualIgnoreCase(key, "HasECI"))           return hasECI() ? "true" : "false";
+	if (IsEqualIgnoreCase(key, "Identifier"))       return symbologyIdentifier();
+	if (IsEqualIgnoreCase(key, "IsMirrored"))       return isMirrored() ? "true" : "false";
+	if (IsEqualIgnoreCase(key, "IsInverted"))       return isInverted() ? "true" : "false";
+	if (IsEqualIgnoreCase(key, "IsPartOfSequence")) return isPartOfSequence() ? "true" : "false";
+	if (IsEqualIgnoreCase(key, "IsLastInSequence")) return isLastInSequence() ? "true" : "false";
+	if (IsEqualIgnoreCase(key, "SequenceId"))       return sequenceId();
+	if (IsEqualIgnoreCase(key, "SequenceIndex"))    return std::to_string(sequenceIndex());
+	if (IsEqualIgnoreCase(key, "SequenceSize"))     return std::to_string(sequenceSize());
 	// clang-format on
 
 	return d->extra.empty() ? ""
