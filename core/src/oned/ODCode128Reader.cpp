@@ -44,11 +44,9 @@ class Raw2TxtDecoder
 {
 	int codeSet = 0;
 	SymbologyIdentifier _symbologyIdentifier = {'C', '0'}; // ISO/IEC 15417:2007 Annex C Table C.1
-	SymbologyIdentifier lastSymbologyIdentifier;
-	bool _readerInit = false, lastReaderInit = false;
+	bool _readerInit = false;
 	bool _havePositionFNC1 = false;
 	std::string txt;
-	size_t lastTxtSize = 0;
 
 	bool fnc4All = false;
 	bool fnc4Next = false;
@@ -89,11 +87,11 @@ public:
 
 	bool decode(int code)
 	{
-		lastTxtSize = txt.size();
-		lastSymbologyIdentifier = _symbologyIdentifier;
-		lastReaderInit = _readerInit;
+		const bool shifted = shift;
+		const int baseCodeSet = codeSet;
+		const int currentCodeSet = shifted ? (baseCodeSet == CODE_CODE_A ? CODE_CODE_B : CODE_CODE_A) : baseCodeSet;
 
-		if (codeSet == CODE_CODE_C) {
+		if (baseCodeSet == CODE_CODE_C) {
 			if (code < 100) {
 				txt.append(ToString(code, 2));
 			} else if (code == CODE_FNC_1) {
@@ -102,7 +100,8 @@ public:
 				codeSet = code; // CODE_A / CODE_B
 			}
 		} else { // codeSet A or B
-			bool unshift = shift;
+			if (shifted)
+				shift = false;
 
 			switch (code) {
 			case CODE_FNC_1: fnc1(false /*isCodeSetC*/); break;
@@ -113,14 +112,13 @@ public:
 				_readerInit = true; // Can occur anywhere in the symbol (ISO/IEC 15417:2007 4.3.4.2 (c))
 				break;
 			case CODE_SHIFT:
-				if (shift)
+				if (shifted)
 					return false; // two shifts in a row make no sense
 				shift = true;
-				codeSet = codeSet == CODE_CODE_A ? CODE_CODE_B : CODE_CODE_A;
 				break;
 			case CODE_CODE_A:
 			case CODE_CODE_B:
-				if (codeSet == code) {
+				if (currentCodeSet == code) {
 					// FNC4
 					if (fnc4Next)
 						fnc4All = !fnc4All;
@@ -134,7 +132,7 @@ public:
 			default: {
 				// code < 96 at this point
 				int offset;
-				if (codeSet == CODE_CODE_A && code >= 64)
+				if (currentCodeSet == CODE_CODE_A && code >= 64)
 					offset = fnc4All == fnc4Next ? -64 : +64;
 				else
 					offset = fnc4All == fnc4Next ? ' ' : ' ' + 128;
@@ -143,26 +141,14 @@ public:
 				break;
 			}
 			}
-
-			// Unshift back to another code set if we were shifted
-			if (unshift) {
-				codeSet = codeSet == CODE_CODE_A ? CODE_CODE_B : CODE_CODE_A;
-				shift = false;
-			}
 		}
 
 		return true;
 	}
 
-	std::string text() const
-	{
-		// Need to pull out the check digit(s) from string (if the checksum code happened to
-		// be a printable character).
-		return txt.substr(0, lastTxtSize);
-	}
-
-	SymbologyIdentifier symbologyIdentifier() const { return lastSymbologyIdentifier; }
-	bool readerInit() const { return lastReaderInit; }
+	const std::string& text() const { return txt; }
+	SymbologyIdentifier symbologyIdentifier() const { return _symbologyIdentifier; }
+	bool readerInit() const { return _readerInit; }
 };
 
 // all 3 start patterns share the same 2-1-1 prefix
@@ -194,8 +180,6 @@ BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::
 	rawCodes.reserve(20);
 	rawCodes.push_back(narrow_cast<uint8_t>(startCode));
 
-	Raw2TxtDecoder raw2txt(startCode);
-
 	while (true) {
 		if (!next.skipSymbol())
 			return {};
@@ -207,8 +191,6 @@ BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::
 		if (code == CODE_STOP)
 			break;
 		if (code >= CODE_START_A)
-			return {};
-		if (!raw2txt.decode(code))
 			return {};
 
 		rawCodes.push_back(narrow_cast<uint8_t>(code));
@@ -230,6 +212,15 @@ BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::
 	// the last code is the checksum:
 	if (checksum % 103 != rawCodes.back())
 		error = ChecksumError();
+
+	Raw2TxtDecoder raw2txt(startCode);
+	for (int i = 1; i < Size(rawCodes) - 1; ++i) {
+		if (!raw2txt.decode(rawCodes[i]))
+			return {};
+	}
+
+	if (raw2txt.text().empty() && !raw2txt.readerInit())
+		return {};
 
 	int xStop = next.pixelsTillEnd();
 	return LinearBarcode(BarcodeFormat::Code128, raw2txt.text(), rowNumber, xStart, xStop, raw2txt.symbologyIdentifier(), error,
