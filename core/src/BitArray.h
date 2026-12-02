@@ -146,7 +146,7 @@ public:
 
 	BitArrayView& skipBits(int n)
 	{
-		if (cur + n > bits.end())
+		if (n < 0 || n > size())
 			throw std::out_of_range("BitArrayView::skipBits() out of range.");
 		cur += n;
 		return *this;
@@ -154,8 +154,7 @@ public:
 
 	int peekBits(int n) const
 	{
-		assert(n <= 32);
-		if (cur + n > bits.end())
+		if (n < 0 || n > 32 || n > size())
 			throw std::out_of_range("BitArrayView::peekBits() out of range.");
 		int res = 0;
 		for (auto i = cur; n > 0; --n, i++)
