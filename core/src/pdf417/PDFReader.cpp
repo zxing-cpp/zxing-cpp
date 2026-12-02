@@ -89,14 +89,15 @@ static BarcodesData DoDecode(const BinaryBitmap& image, bool multiple, bool tryR
 		if (decoderResult.isValid(returnErrors)) {
 			auto customData = std::static_pointer_cast<PDF417CustomData>(decoderResult.customData());
 			auto point = [&](int i) {
-				if (points[i].hasValue() || i < 2 || !customData)
+				if (points[i].hasValue() || i < 2)
 					return rotate(PointI(points[i].value()));
-				else {
-					auto p = rotate(PointI(points[i - 2].value()) + PointI(customData->approxSymbolWidth, 0));
-					p.x = std::clamp(p.x, 0, image.width() - 1);
-					p.y = std::clamp(p.y, 0, image.height() - 1);
-					return p;
-				}
+				if (!customData)
+					return points[i + 2].hasValue() ? rotate(PointI(points[i + 2].value())) : rotate(PointI{});
+
+				auto p = rotate(PointI(points[i - 2].value()) + PointI(customData->approxSymbolWidth, 0));
+				p.x = std::clamp(p.x, 0, image.width() - 1);
+				p.y = std::clamp(p.y, 0, image.height() - 1);
+				return p;
 			};
 			if (customData) // might be nullptr if e.g. in case of a FormatError
 				decoderResult
