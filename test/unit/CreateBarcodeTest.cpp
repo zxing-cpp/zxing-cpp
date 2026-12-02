@@ -448,3 +448,38 @@ TEST(CreateBarcodeTest, RandomDataBar)
 	randomTest(DataBarExp);
 }
 #endif // ZXING_READERS
+
+#if defined(ZXING_READERS)
+TEST(CreateBarcodeTest, PureMatrixRotatedPosition)
+{
+	for (auto format : BarcodeFormats::list(AllMatrix)) {
+		if (!(format & AllCreatable) || format == AztecRune)
+			continue;
+
+		std::string text = "zxing-cpp";
+
+		SCOPED_TRACE(ToString(format));
+		auto created = CreateBarcodeFromText(text, format == PDF417 ? CreatorOptions(PDF417, "columns=10") : CreatorOptions(format));
+		for (int i = 0; i < 4; ++i) {
+			int rotation = i * 90;
+			SCOPED_TRACE(rotation);
+			auto image = WriteBarcodeToImage(created, WriterOptions().scale(2).rotate(rotation));
+			auto pure = ReadBarcode(image, ReaderOptions().formats(format).isPure(true));
+			auto normal = ReadBarcode(image, ReaderOptions().formats(format));
+
+			if (!pure.isValid()) // ignore formats that do not support pure reading for rotated symbols
+				continue;
+
+			EXPECT_EQ(pure.text(), text);
+			EXPECT_EQ(pure.rotation(), normal.rotation()) << "position: " << ToString(pure.position());
+			for (auto p : pure.position())
+				EXPECT_TRUE(p.x >= 0 && p.y >= 0 && p.x <= image.width() && p.y <= image.height())
+					<< "image: " << image.width() << 'x' << image.height() << ", position: " << ToString(pure.position());
+			EXPECT_TRUE(distance(pure.position().topLeft(), normal.position().topLeft()) < 2)
+				<< "topLeft pure: " << ToString(pure.position()) << ", normal: " << ToString(normal.position());
+			EXPECT_TRUE(distance(pure.position().bottomRight(), normal.position().bottomRight()) < 2)
+				<< "bottomRight pure: " << ToString(pure.position()) << ", normal: " << ToString(normal.position());
+		}
+	}
+}
+#endif // ZXING_READERS

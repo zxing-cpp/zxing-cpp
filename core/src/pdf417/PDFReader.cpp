@@ -284,6 +284,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 	// counter intuitively, using a floating point cursor is about twice as fast an integer one (on an AVX architecture)
 	BitMatrixCursorF cur(image, centered(PointI{left, top}), PointF{1, 0});
 	SymbolInfo info;
+	auto position = Rectangle<PointI>(left, top, width, height);
 
 	// try all 4 orientations
 	for (int a = 0; a < 4; ++a) {
@@ -293,6 +294,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 		cur.step(width - 1);
 		cur.turnRight();
 		std::swap(width, height);
+		position = RotatedCorners(position);
 	}
 
 	if (!info)
@@ -302,7 +304,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 
 	auto res = DecodeCodewords(codeWords, NumECCodeWords(info.ecLevel));
 
-	return MatrixBarcode(std::move(res), {{}, Rectangle<PointI>(left, top, width, height)}, BarcodeFormat::PDF417);
+	return MatrixBarcode(std::move(res), {{}, std::move(position)}, BarcodeFormat::PDF417);
 }
 
 BarcodesData Reader::read(const BinaryBitmap& image, [[maybe_unused]] int maxSymbols) const
