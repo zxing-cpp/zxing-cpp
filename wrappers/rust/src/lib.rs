@@ -277,10 +277,16 @@ impl BarcodeFormats {
 		unsafe {
 			let mut size: c_int = 0;
 			let ptr = ZXing_BarcodeFormatsList(transmute(filter), &mut size) as *const BarcodeFormat;
-			if ptr.is_null() || size == 0 {
+			if ptr.is_null() {
 				BarcodeFormats::default()
 			} else {
-				BarcodeFormats(slice::from_raw_parts(ptr, size as usize).to_vec())
+				let barcode_formats = if size == 0 {
+					BarcodeFormats::default()
+				} else {
+					BarcodeFormats(slice::from_raw_parts(ptr, size as usize).to_vec())
+				};
+				ZXing_free(ptr as *mut _);
+				barcode_formats
 			}
 		}
 	}
@@ -356,10 +362,18 @@ impl FromStr for BarcodeFormats {
 		let cstr = CString::new(str.as_ref())?;
 		let mut size: c_int = 0;
 		let ptr = unsafe { ZXing_BarcodeFormatsFromString(cstr.as_ptr(), &mut size) as *const BarcodeFormat };
-		if ptr.is_null() || size == 0 {
+		if ptr.is_null() {
 			last_error_or!(BarcodeFormats::default())
 		} else {
-			Ok(BarcodeFormats(unsafe { slice::from_raw_parts(ptr, size as usize).to_vec() }))
+			let barcode_formats = if size == 0 {
+				BarcodeFormats::default()
+			} else {
+				BarcodeFormats(unsafe { slice::from_raw_parts(ptr, size as usize).to_vec() })
+			};
+			unsafe {
+				ZXing_free(ptr as *mut _);
+			}
+			Ok(barcode_formats)
 		}
 	}
 }
@@ -649,10 +663,16 @@ impl BarcodeReader {
 		unsafe {
 			let mut size: c_int = 0;
 			let ptr = ZXing_ReaderOptions_getFormats(self.0, &mut size) as *const BarcodeFormat;
-			if ptr.is_null() || size == 0 {
+			if ptr.is_null() {
 				BarcodeFormats::default()
 			} else {
-				BarcodeFormats(slice::from_raw_parts(ptr, size as usize).to_vec())
+				let barcode_formats = if size == 0 {
+					BarcodeFormats::default()
+				} else {
+					BarcodeFormats(slice::from_raw_parts(ptr, size as usize).to_vec())
+				};
+				ZXing_free(ptr as *mut _);
+				barcode_formats
 			}
 		}
 	}
