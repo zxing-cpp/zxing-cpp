@@ -263,7 +263,9 @@ const ZXing_Barcode* ZXing_Barcodes_at(const ZXing_Barcodes* barcodes, int i)
 {
 	if (!barcodes || i < 0 || i >= Size(*barcodes))
 		return NULL;
-	return &(*barcodes)[i];
+
+	const auto& barcode = (*barcodes)[i];
+	return barcode.d ? &barcode : NULL;
 }
 
 ZXing_Barcode* ZXing_Barcodes_move(ZXing_Barcodes* barcodes, int i)

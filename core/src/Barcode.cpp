@@ -34,7 +34,7 @@ Barcode::Barcode(Data&& data) : d(std::make_shared<Data>(std::move(data))) {}
 
 bool Barcode::isValid() const
 {
-	return d->isValid();
+	return d && d->isValid();
 }
 
 const Error& Barcode::error() const

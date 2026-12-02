@@ -170,7 +170,9 @@ void ZXing_Barcode_delete(ZXing_Barcode* barcode);
 void ZXing_Barcodes_delete(ZXing_Barcodes* barcodes);
 
 int ZXing_Barcodes_size(const ZXing_Barcodes* barcodes);
+/** Return the barcode at i, or NULL if i is out of range or the slot was moved out by ZXing_Barcodes_move(). */
 const ZXing_Barcode* ZXing_Barcodes_at(const ZXing_Barcodes* barcodes, int i);
+/** Move the barcode at i out of the list. The list keeps the slot, but ZXing_Barcodes_at() returns NULL for it. */
 ZXing_Barcode* ZXing_Barcodes_move(ZXing_Barcodes* barcodes, int i);
 
 /*
