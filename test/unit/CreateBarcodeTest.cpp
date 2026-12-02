@@ -22,6 +22,19 @@ using namespace ZXing;
 using namespace testing;
 using enum BarcodeFormat;
 
+TEST(CreateBarcodeTest, EqualCreatedBarcodes)
+{
+	auto a = CreateBarcodeFromText("HELLO", CreatorOptions(Code128));
+	auto b = CreateBarcodeFromText("HELLO", CreatorOptions(Code128));
+
+	EXPECT_EQ(a, b);
+
+	a = CreateBarcodeFromText("HELLO", CreatorOptions(QRCode));
+	b = CreateBarcodeFromText("HELLO", CreatorOptions(QRCode));
+
+	EXPECT_EQ(a, b);
+}
+
 static void check(int line, std::string_view input, CreatorOptions cOpts, std::string_view symbologyIdentifier, std::string_view text,
 				  std::string_view bytes, bool hasECI, std::string_view textECI, std::string_view bytesECI, std::string_view HRI,
 				  std::string_view contentType, std::string_view position = {}, std::string_view ecLevel = {},

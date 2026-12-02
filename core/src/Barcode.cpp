@@ -219,6 +219,10 @@ bool BarcodeData::operator==(const BarcodeData& o) const
 	if (lineCount > 1 && o.lineCount > 1)
 		return HaveIntersectingBoundingBoxes(o.position, position);
 
+	// Created linear barcodes have no line count. If only one is created they are not equal. TODO: debatable.
+	if (lineCount == 0 || o.lineCount == 0)
+		return lineCount == 0 && o.lineCount == 0;
+
 	// the following code is only meant for this or other lineCount == 1
 	assert(lineCount == 1 || o.lineCount == 1);
 
