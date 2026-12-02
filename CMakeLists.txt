@@ -122,3 +122,5 @@ endif()
 if (ZXING_C_API AND ZXING_EXAMPLES)
     add_subdirectory (wrappers/c)
 endif()
+
+add_subdirectory(wrappers/swift)
