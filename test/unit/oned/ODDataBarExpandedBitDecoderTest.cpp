@@ -38,6 +38,18 @@ TEST(ODDataBarExpandedBitDecoderTest, FNC1NumericLatch)
 	EXPECT_EQ(result, "(10)12((422)123");
 }
 
+TEST(ODDataBarExpandedBitDecoderTest, AI01AndOtherAIsIndicator)
+{
+	const std::string prefix = "0100";
+	const std::string groups = "0000000001" // 1
+							 "0000000010" // 2
+							 "0000000011" // 3
+							 "0000000100"; // 4
+
+	EXPECT_EQ(parse(prefix + "0001" + groups), "(01)10010020030045");
+	EXPECT_EQ(parse(prefix + "1101" + groups), "");
+}
+
 TEST(ODDataBarExpandedBitDecoderTest, DecodeAI01392x)
 {
 	std::string result;
