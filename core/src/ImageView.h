@@ -89,6 +89,9 @@ public:
 		if (_width <= 0 || _height <= 0)
 			throw std::invalid_argument("Neither width nor height of ImageView can be less or equal to 0");
 
+		if (format == ImageFormat::None)
+			throw std::invalid_argument("Image format can not be None");
+
 		if (std::abs(_pixStride) < PixStride(format))
 			throw std::invalid_argument("Pixel stride can not be smaller than required by the format");
 	}
@@ -121,12 +124,15 @@ public:
 	ImageFormat format() const { return _format; }
 
 	const uint8_t* data() const { return _data; }
-	const uint8_t* data(int x, int y) const { return _data + y * _rowStride + x * _pixStride; }
+	const uint8_t* data(int x, int y) const { return _data + std::ptrdiff_t(y) * _rowStride + std::ptrdiff_t(x) * _pixStride; }
 
 	/// Create a new ImageView that is a cropped version of this one.
 	/// Negative width/height will be interpreted as "until the end of the line/image".
 	ImageView cropped(int left, int top, int width, int height) const
 	{
+		if (!_data)
+			return *this;
+
 		left   = std::clamp(left, 0, _width - 1);
 		top    = std::clamp(top, 0, _height - 1);
 		width  = width <= 0 ? (_width - left) : std::min(_width - left, width);
@@ -153,6 +159,9 @@ public:
 	/// The subsampled image will have width/height of original divided by scale.
 	ImageView subsampled(int scale) const
 	{
+		if (!_data)
+			return *this;
+
 		return {_data, _width / scale, _height / scale, _format, _rowStride * scale, _pixStride * scale};
 	}
 
@@ -164,11 +173,15 @@ public:
 class Image : public ImageView
 {
 	std::unique_ptr<uint8_t[]> _memory;
-	Image(std::unique_ptr<uint8_t[]>&& data, int w, int h, ImageFormat f) : ImageView(data.get(), w, h, f), _memory(std::move(data)) {}
+	Image(std::unique_ptr<uint8_t[]>&& data, int w, int h, ImageFormat f)
+		: ImageView(data.get(), int64_t(w) * h * PixStride(f), w, h, f), _memory(std::move(data))
+	{}
 
 public:
 	Image() = default;
-	Image(int w, int h, ImageFormat f = ImageFormat::Lum) : Image(std::make_unique<uint8_t[]>(w * h * PixStride(f)), w, h, f) {}
+	Image(int w, int h, ImageFormat f = ImageFormat::Lum)
+		: Image(std::make_unique<uint8_t[]>(int64_t(std::max(0, w)) * std::max(0, h) * PixStride(f)), w, h, f)
+	{}
 };
 
 } // ZXing
