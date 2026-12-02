@@ -144,6 +144,9 @@ void GetPatternRow(const BitMatrix& matrix, int r, std::vector<uint16_t>& pr, bo
 
 BitMatrix Inflate(BitMatrix&& input, int width, int height, int quietZone)
 {
+	if (input.empty())
+		return {};
+
 	const int codeWidth = input.width();
 	const int codeHeight = input.height();
 	const int outputWidth = std::max(width, codeWidth + 2 * quietZone);
