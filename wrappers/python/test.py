@@ -83,6 +83,41 @@ class TestReadWrite(unittest.TestCase):
 		res = zxingcpp.read_barcodes(img)[0]
 		self.check_res(res, format, text)
 
+	def test_read_downscale_options(self):
+		text = "SYNTHETIC QR"
+		image = zxingcpp.create_barcode(text, BF.QRCode, ec_level="Q", version=1).to_image(scale=8)
+		pixels = memoryview(image)
+		height, width = pixels.shape
+		# This speckled QR code below 500 pixels reads only after a 2x reduction.
+		pattern = ("01000", "01110", "10110", "00000", "01100")
+		data = bytearray(pixels)
+		for y in range(height):
+			for x in range(width):
+				if pattern[y % 5][x % 5] == "0":
+					data[y * width + x] = 255
+		crop = memoryview(data).cast("B", (height, width))
+		options = {"formats": BF.QRCode, "try_denoise": True}
+
+		self.assertIsNone(zxingcpp.read_barcode(crop, **options))
+		self.assertEqual(zxingcpp.read_barcodes(crop, downscale_factor=2, **options), [])
+		self.assertEqual(zxingcpp.read_barcodes(crop, downscale_threshold=200, **options), [])
+
+		results = zxingcpp.read_barcodes(crop, downscale_factor=2, downscale_threshold=200, **options)
+		self.assertEqual([res.text for res in results], [text])
+		result = zxingcpp.read_barcode(crop, downscale_factor=2, downscale_threshold=200, **options)
+		self.assertIsNotNone(result)
+		self.assertEqual(result.text, text)
+		self.assertIsNone(zxingcpp.read_barcode(
+			crop, try_downscale=False, downscale_factor=2, downscale_threshold=200, **options
+		))
+
+	def test_invalid_downscale_factor(self):
+		image = zxingcpp.create_barcode("test", BF.QRCode).to_image()
+		for factor in (1, 5, 10):
+			with self.subTest(factor=factor):
+				with self.assertRaisesRegex(ValueError, "downscale_factor"):
+					zxingcpp.read_barcode(image, downscale_factor=factor)
+
 	@unittest.skipIf(not hasattr(zxingcpp, 'write_barcode'), "skipping test for deprecated write_barcode API")
 	def test_write_read_cycle(self):
 		format = BF.QRCode
