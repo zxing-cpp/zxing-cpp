@@ -288,20 +288,21 @@ void ZXing_ReaderOptions_delete(ZXing_ReaderOptions* opts)
 	delete opts;
 }
 
-#define ZX_PROPERTY(TYPE, NAME, CAP_NAME) \
+#define ZX_PROPERTY(TYPE, NAME, CAP_NAME, TRANS) \
 	TYPE ZXing_ReaderOptions_get##CAP_NAME(const ZXing_ReaderOptions* opts) { return opts->NAME(); } \
-	void ZXing_ReaderOptions_set##CAP_NAME(ZXing_ReaderOptions* opts, TYPE NAME) { opts->NAME(NAME); }
+	void ZXing_ReaderOptions_set##CAP_NAME(ZXing_ReaderOptions* opts, TYPE NAME) { opts->NAME(TRANS(NAME)); }
 
-ZX_PROPERTY(bool, tryHarder, TryHarder)
-ZX_PROPERTY(bool, tryRotate, TryRotate)
-ZX_PROPERTY(bool, tryInvert, TryInvert)
-ZX_PROPERTY(bool, tryDownscale, TryDownscale)
-ZX_PROPERTY(bool, tryDenoise, TryDenoise)
-ZX_PROPERTY(bool, isPure, IsPure)
-ZX_PROPERTY(bool, validateOptionalChecksum, ValidateOptionalChecksum)
-ZX_PROPERTY(bool, returnErrors, ReturnErrors)
-ZX_PROPERTY(int, minLineCount, MinLineCount)
-ZX_PROPERTY(int, maxNumberOfSymbols, MaxNumberOfSymbols)
+ZX_PROPERTY(bool, tryHarder, TryHarder,)
+ZX_PROPERTY(bool, tryRotate, TryRotate,)
+ZX_PROPERTY(bool, tryInvert, TryInvert,)
+ZX_PROPERTY(bool, tryDownscale, TryDownscale,)
+ZX_PROPERTY(bool, tryDenoise, TryDenoise,)
+ZX_PROPERTY(bool, isPure, IsPure,)
+ZX_PROPERTY(bool, validateOptionalChecksum, ValidateOptionalChecksum,)
+ZX_PROPERTY(bool, returnErrors, ReturnErrors,)
+static auto clamp2uint8 = [](int v) { return std::clamp(v, 0, 255); };
+ZX_PROPERTY(int, minLineCount, MinLineCount, clamp2uint8)
+ZX_PROPERTY(int, maxNumberOfSymbols, MaxNumberOfSymbols, clamp2uint8)
 
 #undef ZX_PROPERTY
 
