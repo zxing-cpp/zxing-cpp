@@ -202,6 +202,20 @@ TEST(ContentTest, ECI)
 		EXPECT_EQ(c.text(TextMode::ECI), "]Q2\\0000269876543210\\000899ab\\\\");
 	}
 
+	{ // unsupported ECI fallback
+		Content c;
+		c.symbology = {'Q', '1', 1};
+		c.defaultCharset = CharacterSet::EUC_JP;
+		c.switchEncoding(CharacterSet::ASCII);
+		c.append("9876543210");
+		c.switchEncoding(CharacterSet::Unknown);
+		c.append("ab\\");
+#ifndef ZXING_READERS
+		c.utf8Cache = {"9876543210", "ab\\"};
+#endif
+		EXPECT_EQ(c.text(TextMode::ECI), "]Q2\\0000269876543210\\000899ab\\\\");
+	}
+
 	{ // explicit ECI
 		Content c;
 		c.symbology = {'Q', '1', 1};

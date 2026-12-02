@@ -98,6 +98,14 @@ std::string Content::render(bool withECI) const
 	if (empty() || !canProcess())
 		return {};
 
+	ECI lastECI = ECI::Unknown;
+	auto fallbackCS = defaultCharset;
+	if (!hasECI && fallbackCS == CharacterSet::Unknown)
+		fallbackCS = guessEncoding();
+	auto fallbackEci = ToECI(fallbackCS);
+	if (fallbackEci == ECI::Unknown)
+		fallbackEci = ECI::Binary;
+
 #ifdef ZXING_READERS
 #if !ZXING_ENABLE_UNICODE
 	bool hasNonUtf8 = false;
@@ -106,10 +114,6 @@ std::string Content::render(bool withECI) const
 	res.reserve(bytes.size() * 2);
 	if (withECI)
 		res += symbology.toString(true);
-	ECI lastECI = ECI::Unknown;
-	auto fallbackCS = defaultCharset;
-	if (!hasECI && fallbackCS == CharacterSet::Unknown)
-		fallbackCS = guessEncoding();
 
 	ForEachECIBlock([&](ECI eci, int begin, int end) {
 		// basic idea: if IsText(eci), we transcode it to UTF8, otherwise we treat it as binary but
@@ -117,7 +121,7 @@ std::string Content::render(bool withECI) const
 		// back to the caller by inserting their "\XXXXXX" ECI designator is UTF8 for text and
 		// the original ECI for everything else.
 		// first determine how to decode the content (use fallback if unknown)
-		auto inEci = IsText(eci) ? eci : eci == ECI::Unknown ? ToECI(fallbackCS) : ECI::Binary;
+		auto inEci = IsText(eci) ? eci : eci == ECI::Unknown ? fallbackEci : ECI::Binary;
 		auto utf8 = BytesToUtf8(bytes.asView(begin, end - begin), inEci);
 #if !ZXING_ENABLE_UNICODE
 		hasNonUtf8 |= utf8.empty();
@@ -153,15 +157,10 @@ std::string Content::render(bool withECI) const
 	res.reserve(3 + TransformReduce(utf8Cache, 0, std::size<std::string>) * 2 + encodings.size() * 7);
 	res += symbology.toString(true);
 
-	ECI lastECI = ECI::Unknown;
-	auto fallbackCS = defaultCharset;
-	if (!hasECI && fallbackCS == CharacterSet::Unknown)
-		fallbackCS = guessEncoding();
-
 	assert(utf8Cache.size() == encodings.size());
 	for (int i = 0; i < Size(encodings); ++i) {
 		const auto eci = encodings[i].eci;
-		const auto inEci = IsText(eci) ? eci : eci == ECI::Unknown ? ToECI(fallbackCS) : ECI::Binary;
+		const auto inEci = IsText(eci) ? eci : eci == ECI::Unknown ? fallbackEci : ECI::Binary;
 		const auto outEci = IsText(inEci) ? ECI::UTF8 : eci == ECI::Unknown ? inEci : eci;
 
 		if (lastECI != outEci)
