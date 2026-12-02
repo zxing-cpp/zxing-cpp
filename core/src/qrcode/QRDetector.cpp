@@ -314,7 +314,8 @@ FinderPatternSets GenerateFinderPatternSets(FinderPatterns& patterns)
 static double EstimateModuleSize(const BitMatrix& image, ConcentricPattern a, ConcentricPattern b)
 {
 	BitMatrixCursorF cur(image, a, b - a);
-	assert(cur.isBlack());
+	if (!cur.isBlack())
+		return -1;
 
 	auto pattern = ReadSymmetricPattern<5>(cur, a.size * 2);
 	if (!pattern || !IsPattern<true>(*pattern, PATTERN))
