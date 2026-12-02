@@ -23,6 +23,9 @@ mod tests {
 		assert!(formats.contains(BarcodeFormat::QRCode));
 		assert!(formats.contains(BarcodeFormat::Aztec));
 		assert!(!formats.contains(BarcodeFormat::EAN8));
+
+		let formats = BarcodeFormats::from_str("").unwrap();
+		assert_eq!(formats.is_empty(), true);
 	}
 
 	#[test]

@@ -26,7 +26,6 @@ use std::marker::PhantomData;
 use std::mem::transmute;
 use std::ptr::null;
 use std::rc::Rc;
-use std::slice;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -66,11 +65,13 @@ fn c2r_str(str: *mut c_char) -> String {
 	res
 }
 
-fn c2r_vec(buf: *mut u8, len: c_int) -> Vec<u8> {
-	let mut res = Vec::<u8>::new();
-	if !buf.is_null() && len > 0 {
-		unsafe { res = std::slice::from_raw_parts(buf, len as usize).to_vec() };
-		unsafe { ZXing_free(buf as *mut c_void) };
+fn c2r_vec<T: Copy>(buf: *mut T, len: c_int) -> Vec<T> {
+	let mut res = Vec::<T>::new();
+	if !buf.is_null() {
+		if len > 0 {
+			unsafe { res = std::slice::from_raw_parts(buf, len as usize).to_vec() };
+		}
+		unsafe { ZXing_free(buf.cast()) };
 	}
 	res
 }
@@ -274,15 +275,9 @@ impl BarcodeFormats {
 	}
 
 	pub fn list(filter: BarcodeFormat) -> Self {
-		unsafe {
-			let mut size: c_int = 0;
-			let ptr = ZXing_BarcodeFormatsList(transmute(filter), &mut size) as *const BarcodeFormat;
-			if ptr.is_null() || size == 0 {
-				BarcodeFormats::default()
-			} else {
-				BarcodeFormats(slice::from_raw_parts(ptr, size as usize).to_vec())
-			}
-		}
+		let mut size: c_int = 0;
+		let ptr = unsafe { ZXing_BarcodeFormatsList(transmute(filter), &mut size) } as *mut BarcodeFormat;
+		BarcodeFormats(c2r_vec(ptr, size))
 	}
 }
 
@@ -355,11 +350,11 @@ impl FromStr for BarcodeFormats {
 	fn from_str(str: impl AsRef<str>) -> Result<BarcodeFormats, Error> {
 		let cstr = CString::new(str.as_ref())?;
 		let mut size: c_int = 0;
-		let ptr = unsafe { ZXing_BarcodeFormatsFromString(cstr.as_ptr(), &mut size) as *const BarcodeFormat };
-		if ptr.is_null() || size == 0 {
+		let ptr = unsafe { ZXing_BarcodeFormatsFromString(cstr.as_ptr(), &mut size) } as *mut BarcodeFormat;
+		if ptr.is_null() {
 			last_error_or!(BarcodeFormats::default())
 		} else {
-			Ok(BarcodeFormats(unsafe { slice::from_raw_parts(ptr, size as usize).to_vec() }))
+			Ok(BarcodeFormats(c2r_vec(ptr, size)))
 		}
 	}
 }
@@ -646,15 +641,9 @@ impl BarcodeReader {
 	}
 
 	pub fn get_formats(&self) -> BarcodeFormats {
-		unsafe {
-			let mut size: c_int = 0;
-			let ptr = ZXing_ReaderOptions_getFormats(self.0, &mut size) as *const BarcodeFormat;
-			if ptr.is_null() || size == 0 {
-				BarcodeFormats::default()
-			} else {
-				BarcodeFormats(slice::from_raw_parts(ptr, size as usize).to_vec())
-			}
-		}
+		let mut size: c_int = 0;
+		let ptr = unsafe { ZXing_ReaderOptions_getFormats(self.0, &mut size) } as *mut BarcodeFormat;
+		BarcodeFormats(c2r_vec(ptr, size))
 	}
 
 	pub fn from<'a, IV>(&self, image: IV) -> Result<Vec<Barcode>, Error>
