@@ -138,6 +138,9 @@ public:
 	/// Rotation is clockwise and only supports 90 degree steps.
 	ImageView rotated(int degree) const
 	{
+		if (!_data)
+			return *this;
+
 		switch ((degree + 360) % 360) {
 		case 90:  return {data(0, _height - 1), _height, _width, _format, _pixStride, -_rowStride};
 		case 180: return {data(_width - 1, _height - 1), _width, _height, _format, -_rowStride, -_pixStride};
