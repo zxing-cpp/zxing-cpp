@@ -244,9 +244,10 @@ static bool AddOn(PartialResult& res, PatternView begin, int digitCount)
 	ext = ext.subView(EXT_START_PATTERN.size(), CHAR_LEN);
 	int lgPattern = 0;
 	res.txt.clear();
+	std::string txt;
 
 	for (int i = 0; i < digitCount; ++i) {
-		CHECK(DecodeDigit(ext, res.txt, &lgPattern));
+		CHECK(DecodeDigit(ext, txt, &lgPattern));
 		ext.skipSymbol();
 		if (i < digitCount - 1) {
 			CHECK(IsPattern(ext, EXT_SEPARATOR_PATTERN, 0, 0, moduleSize));
@@ -255,11 +256,12 @@ static bool AddOn(PartialResult& res, PatternView begin, int digitCount)
 	}
 
 	if (digitCount == 2) {
-		CHECK(std::stoi(res.txt) % 4 == lgPattern);
+		CHECK(std::stoi(txt) % 4 == lgPattern);
 	} else {
 		constexpr int CHECK_DIGIT_ENCODINGS[] = {0x18, 0x14, 0x12, 0x11, 0x0C, 0x06, 0x03, 0x0A, 0x09, 0x05};
-		CHECK(Ean5Checksum(res.txt) == IndexOf(CHECK_DIGIT_ENCODINGS, lgPattern));
+		CHECK(Ean5Checksum(txt) == IndexOf(CHECK_DIGIT_ENCODINGS, lgPattern));
 	}
+	res.txt = std::move(txt);
 	res.format = BarcodeFormat::EANUPC; // make sure res.format is valid, see below
 	return true;
 }
