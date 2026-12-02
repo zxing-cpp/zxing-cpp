@@ -5,52 +5,11 @@
 
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <iterator>
 #include <limits>
 #include <type_traits>
-
-#include <version>
-#ifdef __cpp_lib_bitops
-#include <bit>
-#else
-namespace std {
-template <class T, typename = std::enable_if_t<std::is_unsigned_v<T>>>
-constexpr int popcount(T x) noexcept
-{
-	int n = 0;
-	for (; x; ++n)
-		x &= x - 1; // clear lowest bit
-	return n;
-}
-
-template <class T, typename = std::enable_if_t<std::is_unsigned_v<T>>>
-constexpr int countr_zero(T x) noexcept
-{
-	if (x == 0)
-		return std::numeric_limits<T>::digits;
-
-	int n = 0;
-	while ((x & T(1)) == 0) {
-		x >>= 1;
-		++n;
-	}
-	return n;
-}
-
-template <class T, typename = std::enable_if_t<std::is_unsigned_v<T>>>
-constexpr int countl_zero(T x) noexcept
-{
-	if (x == 0)
-		return std::numeric_limits<T>::digits;
-
-	int n = 0;
-	for (int i = std::numeric_limits<T>::digits; i-- && !(x & (T(1) << i)); ++n)
-		;
-	return n;
-}
-} // namespace std
-#endif
 
 namespace ZXing {
 
