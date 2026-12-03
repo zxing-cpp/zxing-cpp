@@ -75,7 +75,9 @@ TEST(JSONTest, GetInt)
 
 TEST(JSONTest, GetString)
 {
+	EXPECT_FALSE(JsonGet<std::string>("key", "key"));
 	EXPECT_FALSE(JsonGet<std::string>("key:", "key"));
+	EXPECT_FALSE(JsonGet<std::string>("key=", "key"));
 
 	EXPECT_EQ(JsonGet<std::string>("key:abc", "key").value(), "abc");
 	EXPECT_EQ(JsonGet<std::string>("{\"key\":\"abc\\n\"}", "key").value(), "abc\n"); // JSON
