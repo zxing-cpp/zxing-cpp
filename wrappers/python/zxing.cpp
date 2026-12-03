@@ -93,13 +93,19 @@ static PyType_Slot ImageView_slots[] = {
 
 auto read_barcodes_impl(nb::object _image, const BarcodeFormats& formats, bool try_rotate, bool try_invert, bool try_downscale,
 						bool try_denoise, TextMode text_mode, Binarizer binarizer, bool is_pure, EanAddOnSymbol ean_add_on_symbol,
-						bool return_errors, uint8_t max_number_of_symbols = 0xff)
+						bool return_errors, uint8_t downscale_factor, uint16_t downscale_threshold,
+						uint8_t max_number_of_symbols = 0xff)
 {
+	if (downscale_factor < 2 || downscale_factor > 4)
+		throw nb::value_error("downscale_factor must be 2, 3, or 4");
+
 	const auto opts = ReaderOptions()
 		.formats(formats)
 		.tryRotate(try_rotate)
 		.tryInvert(try_invert)
 		.tryDownscale(try_downscale)
+		.downscaleFactor(downscale_factor)
+		.downscaleThreshold(downscale_threshold)
 		.tryDenoise(try_denoise)
 		.textMode(text_mode)
 		.binarizer(binarizer)
@@ -237,19 +243,20 @@ auto read_barcodes_impl(nb::object _image, const BarcodeFormats& formats, bool t
 
 std::optional<Barcode> read_barcode(nb::object _image, const BarcodeFormats& formats, bool try_rotate, bool try_downscale,
 									bool try_invert, TextMode text_mode, Binarizer binarizer, bool is_pure,
-									EanAddOnSymbol ean_add_on_symbol, bool return_errors, bool try_denoise)
+									EanAddOnSymbol ean_add_on_symbol, bool return_errors, bool try_denoise,
+									uint8_t downscale_factor, uint16_t downscale_threshold)
 {
 	auto res = read_barcodes_impl(_image, formats, try_rotate, try_invert, try_downscale, try_denoise, text_mode, binarizer,
-								  is_pure, ean_add_on_symbol, return_errors, 1);
+								  is_pure, ean_add_on_symbol, return_errors, downscale_factor, downscale_threshold, 1);
 	return res.empty() ? std::nullopt : std::optional(res.front());
 }
 
 Barcodes read_barcodes(nb::object _image, const BarcodeFormats& formats, bool try_rotate, bool try_downscale, bool try_invert,
 					   TextMode text_mode, Binarizer binarizer, bool is_pure, EanAddOnSymbol ean_add_on_symbol, bool return_errors,
-					   bool try_denoise)
+					   bool try_denoise, uint8_t downscale_factor, uint16_t downscale_threshold)
 {
 	return read_barcodes_impl(_image, formats, try_rotate, try_invert, try_downscale, try_denoise, text_mode, binarizer, is_pure,
-							  ean_add_on_symbol, return_errors);
+						  ean_add_on_symbol, return_errors, downscale_factor, downscale_threshold);
 }
 
 // MARK: - Writer
@@ -519,6 +526,7 @@ NB_MODULE(zxingcpp, m)
 		":param filter: the BarcodeFormat(s) to filter by\n"
 		":return: list of available/supported barcode formats (optionally filtered)\n"
 		":rtype: list[zxingcpp.BarcodeFormat]");
+	const ReaderOptions reader_defaults;
 	m.def("read_barcode", &read_barcode,
 		nb::arg("image"),
 		nb::arg("formats") = BarcodeFormats{},
@@ -531,6 +539,9 @@ NB_MODULE(zxingcpp, m)
 		nb::arg("ean_add_on_symbol") = EanAddOnSymbol::Ignore,
 		nb::arg("return_errors") = false,
 		nb::arg("try_denoise") = false,
+		nb::kw_only(),
+		nb::arg("downscale_factor") = reader_defaults.downscaleFactor(),
+		nb::arg("downscale_threshold") = reader_defaults.downscaleThreshold(),
 		"Read (decode) a barcode from a numpy BGR or grayscale image array or from a PIL image.\n\n"
 		":type image: buffer|numpy.ndarray|PIL.Image.Image\n"
 		":param image: The image object to decode. The image can be either:\n"
@@ -566,6 +577,11 @@ NB_MODULE(zxingcpp, m)
 		" Default is False.\n"
 		":type try_denoise: bool\n"
 		":param try_denoise: If True, also try detection after denoising. Default is False.\n"
+		":type downscale_factor: int\n"
+		":param downscale_factor: Reduction factor for each downscaled image (2, 3, or 4). Default is 3.\n"
+		":type downscale_threshold: int\n"
+		":param downscale_threshold: Downscale when the longer side exceeds this many pixels. Default is 500.\n"
+		"  Use 0 to disable downscaling.\n"
 		":rtype: zxingcpp.Barcode\n"
 		":return: a Barcode if found, None otherwise"
 	);
@@ -581,6 +597,9 @@ NB_MODULE(zxingcpp, m)
 		nb::arg("ean_add_on_symbol") = EanAddOnSymbol::Ignore,
 		nb::arg("return_errors") = false,
 		nb::arg("try_denoise") = false,
+		nb::kw_only(),
+		nb::arg("downscale_factor") = reader_defaults.downscaleFactor(),
+		nb::arg("downscale_threshold") = reader_defaults.downscaleThreshold(),
 		"Read (decode) multiple barcodes from a numpy BGR or grayscale image array or from a PIL image.\n\n"
 		":type image: buffer|numpy.ndarray|PIL.Image.Image\n"
 		":param image: The image object to decode. The image can be either:\n"
@@ -616,6 +635,11 @@ NB_MODULE(zxingcpp, m)
 		" Default is False.\n"
 		":type try_denoise: bool\n"
 		":param try_denoise: If True, also try detection after denoising. Default is False.\n"
+		":type downscale_factor: int\n"
+		":param downscale_factor: Reduction factor for each downscaled image (2, 3, or 4). Default is 3.\n"
+		":type downscale_threshold: int\n"
+		":param downscale_threshold: Downscale when the longer side exceeds this many pixels. Default is 500.\n"
+		"  Use 0 to disable downscaling.\n"
 		":rtype: list[zxingcpp.Barcode]\n"
 		":return: a list of Barcodes, the list is empty if none is found"
 	);
