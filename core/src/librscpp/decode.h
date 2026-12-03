@@ -153,12 +153,15 @@ Poly<Field> compute_syndromes(const Field& field, std::span<const T> codeword, i
  * @param codeword Input/output codeword symbols; corrected in place on success.
  * @param numECC Number of ECC/parity symbols in the codeword.
  * @param erasures Optional symbol indices known to be erased.
+ * @param minECC Minimum number of ECC/parity symbols required for decoding.
  * @return Number of parity symbols consumed for correction (2*errors + erasures),
- *         0 if no correction was needed, or std::nullopt if decoding failed.
- * @throws std::invalid_argument If erasure count exceeds numECC or an erasure index is out of range.
+ *         0 if no correction was needed, or std::nullopt if decoding failed or numECC or erasure counts were invalid.
+ * @throws std::invalid_argument If the codeword exceeds the field maximum, minECC is negative, or an erasure index is out of
+ *         range.
  */
 template <typename Field, std::integral T>
-[[nodiscard]] std::optional<int> decode(const Field& field, std::span<T> codeword, int numECC, std::span<const int> erasures = {})
+[[nodiscard]] std::optional<int> decode(const Field& field, std::span<T> codeword, int numECC, std::span<const int> erasures = {},
+										int minECC = 2)
 {
 	// See https://en.wikipedia.org/wiki/Reed%E2%80%93Solomon_error_correction and
 	// https://en.wikiversity.org/wiki/Reed%E2%80%93Solomon_codes_for_coders for details on how RS works. See
@@ -169,10 +172,14 @@ template <typename Field, std::integral T>
 
 	if (cwLen >= field.size())
 		throw std::invalid_argument("Codeword length exceeds field maximum");
-	if (numECC < 0 || numECC > cwLen)
-		throw std::invalid_argument("Invalid number of error correction symbols");
-	if (numErasures > numECC)
-		throw std::invalid_argument("Too many erasures to correct");
+	if (minECC < 0)
+		throw std::invalid_argument("minECC cannot be negative");
+
+	// Treat numECC as subject to the same error source as the codeword itself, implausible values are decoding failures.
+	// Leave at least two parity symbols for error detection/correction. See ISO/IEC 24728-2006 5.7.2.
+	if (numECC >= cwLen || numECC < minECC || numErasures > numECC - minECC)
+		return std::nullopt;
+
 	if (std::ranges::any_of(erasures, [cwLen](int e) { return e < 0 || e >= cwLen; }))
 		throw std::invalid_argument("Erasure position out of range");
 
@@ -257,10 +264,10 @@ template <typename Field, std::integral T>
 
 template <typename Field, std::ranges::contiguous_range R>
 	requires std::integral<std::ranges::range_value_t<R>>
-[[nodiscard]] std::optional<int> decode(const Field& field, R&& codeword, int numECC, std::span<const int> erasures = {})
+[[nodiscard]] std::optional<int> decode(const Field& field, R&& codeword, int numECC, std::span<const int> erasures = {}, int minECC = 2)
 {
 	using T = std::ranges::range_value_t<R>;
-	return decode<Field, T>(field, std::span(codeword), numECC, erasures);
+	return decode<Field, T>(field, std::span(codeword), numECC, erasures, minECC);
 }
 
 } // namespace librscpp

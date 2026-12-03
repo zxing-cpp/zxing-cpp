@@ -47,13 +47,13 @@ const rs::GFp<>& GetGFPDF417()
 	return gf929_3;
 }
 
+#ifdef ZXING_READERS
 // See ISO/IEC 15415:2024 7.5.9
 static std::optional<double> UEC(std::optional<int> usedECC, int numECC)
 {
 	return usedECC ? std::optional(std::clamp(1.0 - static_cast<double>(*usedECC) / numECC, 0.0, 1.0)) : std::nullopt;
 }
 
-#ifdef ZXING_READERS
 std::optional<double> ReedSolomonDecode(RSField field, std::span<uint8_t> codeword, int numECC, std::span<const int> erasures)
 {
 	return UEC(rs::decode(GetGF2n(field), codeword, numECC, erasures), numECC);
@@ -61,11 +61,6 @@ std::optional<double> ReedSolomonDecode(RSField field, std::span<uint8_t> codewo
 
 std::optional<double> ReedSolomonDecode(RSField field, std::span<int> codeword, int numECC, std::span<const int> erasures)
 {
-	// The number of erasures may at most be numECC - 2 because leaving less than 2 parity symbols for error correction would make it
-	// impossible to correct or even detect any errors. See also ISO/IEC 24728-2006 5.7.2
-	if (Size(erasures) > numECC - 2)
-		return {};
-
 #if ZXING_ENABLE_PDF417
 	if (field == RSField::PDF417)
 		return UEC(rs::decode(GetGFPDF417(), codeword, numECC, erasures), numECC);

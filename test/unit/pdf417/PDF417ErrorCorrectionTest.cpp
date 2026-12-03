@@ -32,7 +32,7 @@ static librscpp::GFp<> gf929_3(929, 3, 1);
 
 static void CheckDecode(std::vector<int>& codeword, std::span<int> erasures = {}, int i = 0)
 {
-	auto res = librscpp::decode(gf929_3, codeword, NUM_ECC, erasures);
+	auto res = librscpp::decode(gf929_3, codeword, NUM_ECC, erasures, 0);
 	EXPECT_TRUE(res) << "Failed to correct at " << i << " with " << erasures.size() << " erasures";
 	EXPECT_EQ(codeword, PDF417_TEST_WITH_EC);
 }

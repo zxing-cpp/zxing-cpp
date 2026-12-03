@@ -122,7 +122,7 @@ TEST(ReedSolomonTest, Erasures)
 		auto received = codeword;
 		std::fill_n(received.begin(), i + 1, 0);
 		erasures.push_back(i);
-		ASSERT_TRUE(rs::decode(field, received, paritySize, erasures)) << "Failed at " << i + 1 << " erasures";
+		ASSERT_TRUE(rs::decode(field, received, paritySize, erasures, 0)) << "Failed at " << i + 1 << " erasures";
 		ASSERT_EQ(received, codeword) << "Decode in " << field << " (" << dataSize << ',' << paritySize << ") failed at " << i;
 	}
 
@@ -148,7 +148,7 @@ TEST(ReedSolomonTest, Erasures)
 			erasures.push_back(location);
 			received[location] = 0;
 		}
-		ASSERT_TRUE(rs::decode(field, received, paritySize, erasures)) << "Failed at " << erasures.size() << " erasures";
+		ASSERT_TRUE(rs::decode(field, received, paritySize, erasures, 0)) << "Failed at " << erasures.size() << " erasures";
 		ASSERT_EQ(received, codeword) << "Decode in " << field << " (" << dataSize << ',' << paritySize << ") failed at " << erasures.size() << " erasures";
 	}
 }
@@ -172,7 +172,7 @@ TEST(ReedSolomonTest, Errata)
 		auto received = codeword;
 		std::fill_n(received.begin(), i + 1 + (i < paritySize / 2) + (i < paritySize / 3), 0);
 		erasures.push_back(i);
-		ASSERT_TRUE(rs::decode(field, received, paritySize, erasures)) << "Failed at " << i;
+		ASSERT_TRUE(rs::decode(field, received, paritySize, erasures, 0)) << "Failed at " << i;
 		ASSERT_EQ(received, codeword) << "Decode in " << field << " (" << dataSize << ',' << paritySize << ") failed at " << i;
 	}
 #endif
@@ -208,7 +208,7 @@ TEST(ReedSolomonTest, Over)
 		m[0] = i >> 8;
 		m[1] = i & 0xff;
 		m[2] = 0;
-		ASSERT_TRUE(rs::decode(field, m, 2, e)) << "Failed at " << i;
+		ASSERT_TRUE(rs::decode(field, m, 2, e, 0)) << "Failed at " << i;
 		ASSERT_EQ(m[0], 0);
 	}
 	ASSERT_LE(n, 255);
