@@ -60,7 +60,7 @@ dotnet run -- <barcode-format> <text> <out-svg-file-name>
 - Standards-compliant binary and ECI handling (`bytesECI()`).
 - Apache-2.0 licensed and free for commercial use ([Commercial Support](https://github.com/zxing-cpp/zxing-cpp/blob/master/Commercial%20Support.md) available).
 
-For comparative results with other .NET barcode libraries, see [zxing-bench](https://github.com/axxel/zxing-bench/dotnet).
+For comparative results with other .NET barcode libraries, see [zxing-bench](https://github.com/axxel/zxing-bench).
 
 ## Platform support
 
