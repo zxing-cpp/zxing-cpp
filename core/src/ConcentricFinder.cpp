@@ -71,49 +71,36 @@ std::optional<ConcentricPattern> CenterOfRing(const BitMatrix& image, PointI cen
 		return ConcentricPattern{res, meanRToSquareWidth(sumR / Size(points))};
 	}
 #endif
+	log(center, LOG_B);
+
 	const int maxN = 4 * (width + 1) * 3 / 2; // upper limit for circumference of the ring
 	const int maxR = requireCircle ? width + 1 : 2 * width;
-	bool inner = nth < 0;
-	nth = std::abs(nth);
-	log(center, LOG_B);
-	BitMatrixCursorI cur(image, center, {1, 0});
-	if (!cur.stepToEdge(nth, maxR, inner))
-		return {};
-	cur.turnRight(); // move clock wise and keep edge on the right/left depending on backup
-	const auto edgeDir = inner ? Direction::LEFT : Direction::RIGHT;
 
-	uint32_t neighbourMask = 0;
-	auto start = cur.p;
+	LoopInterator cur({image, center, {1, 0}}, std::abs(nth), nth < 0, maxN, maxR);
+	if (!cur.enteredLoop())
+		return {};
+
 	PointF sumP = {};
 	double sumR = 0;
-	int nP = 0;
 #ifdef PRINT_DEBUG
 	double sumR2 = 0, mR = maxR, MR = 0;
 #endif
 	do {
 		log(cur.p, LOG_R);
 		sumP += centered(cur.p);
-		++nP;
 
-		// find out if we come full circle around the center. 8 bits have to be set in the end.
-		neighbourMask |= (1 << (4 + dot(bresenhamDirection(cur.p - center), PointI(1, 3))));
-
-		if (!cur.stepAlongEdge(edgeDir))
-			return {};
-
-		double r = distance(cur.p, center) + (inner ? 0.5 : -0.5); // add/subtract 0.5 to go from pixel center to pixel edge
+		double r = cur.radius() + (nth < 0 ? 0.5 : -0.5); // add/subtract 0.5 to go from pixel center to pixel edge
 		sumR += r;
 #ifdef PRINT_DEBUG
 		sumR2 += r * r;
 		UpdateMinMax(mR, MR, r);
 #endif
-		if (r > maxR || center == cur.p || nP > maxN)
-			return {};
-	} while (cur.p != start);
-
-	if (requireCircle && neighbourMask != 0b111101111)
+	} while (!cur.done());
+	log_l("  Loop finished: %d, closed=%d, mask=%x", cur.numPoints(), cur.seenClosedLoop(), cur.neighbourMask());
+	if (!cur.seenClosedLoop() || (requireCircle && !cur.seenFullCircle()))
 		return {};
 
+	auto nP = cur.numPoints();
 	auto meanP = sumP / nP;
 	auto meanR = sumR / nP;
 	double C = nP / meanR; // C is the number of edge pixels per unit length, for a perfect circle C = 2*pi ~ 6.28, for a square C = 8
@@ -123,12 +110,12 @@ std::optional<ConcentricPattern> CenterOfRing(const BitMatrix& image, PointI cen
 	log_l(
 		"CenterOfRing: center=(%4d,%4d), width=%3d, nth=%d, reqCircle=%d, n=%3d, meanR=%5.2f, var=%5.2f, C=%5.2f, mR=%4.1f, MR=%4.1f, "
 		"neighbourMask=%x -> res=(%5.1f,%5.1f), delta=%3.1f",
-		center.x * 5 + 2, center.y * 5 + 2, width, nth, requireCircle, nP, meanR, variation, C, mR, MR, neighbourMask, meanP.x * 5,
+		center.x * 5 + 2, center.y * 5 + 2, width, nth, requireCircle, nP, meanR, variation, C, mR, MR, cur.neighbourMask(), meanP.x * 5,
 		meanP.y * 5, centerMove);
 #endif
-	// C > 20 means that the edge is very irregular, centerMove > 0.5 means the center moved more than half the estimated width
+	// C > 12 means that the edge is very irregular, centerMove > 0.5 means the center moved more than half the estimated width
 	// of the ring. A single diagonal pixel bridging the white ring makes the walk trace both sides of it, which roughly doubles C
-	// (~18 instead of ~9, see #1207), so the limit must stay above that.
+	// (~18 instead of ~9, see #1207), so we set the limit to 20.
 	if (requireCircle && (C > 20 || centerMove > 0.5))
 		return {};
 
@@ -160,36 +147,21 @@ std::optional<ConcentricPattern> CenterOfRings(const BitMatrix& image, PointF ce
 
 static std::vector<PointF> CollectRingPoints(const BitMatrix& image, PointF center, int width, int edgeIndex, bool backup)
 {
-	PointI centerI(center);
 	const int maxN = 4 * (width + 1) * 3 / 2; // upper limit for circumference of the ring
 	const int maxR = width * 2; // TODO fix discrepancy between this and FindRind()
-	BitMatrixCursorI cur(image, centerI, {1, 0});
-	if (!cur.stepToEdge(edgeIndex, maxR, backup))
+	LoopInterator cur({image, PointI(center), {1, 0}}, edgeIndex, backup, maxN, maxR);
+	if (!cur.enteredLoop())
 		return {};
-	cur.turnRight(); // move clock wise and keep edge on the right/left depending on backup
-	const auto edgeDir = backup ? Direction::LEFT : Direction::RIGHT;
 
-	uint32_t neighbourMask = 0;
-	auto start = cur.p;
 	std::vector<PointF> points;
 	points.reserve(maxN / 2);
 
 	do {
 		log(cur.p, LOG_R);
 		points.push_back(centered(cur.p));
+	} while (!cur.done());
 
-		// find out if we come full circle around the center. 8 bits have to be set in the end.
-		neighbourMask |= (1 << (4 + dot(bresenhamDirection(cur.p - centerI), PointI(1, 3))));
-
-		if (!cur.stepAlongEdge(edgeDir))
-			return {};
-
-		if (distance(cur.p, centerI) > maxR || centerI == cur.p || Size(points) > maxN)
-			return {};
-
-	} while (cur.p != start);
-
-	if (neighbourMask != 0b111101111)
+	if (!cur.seenClosedLoop() || !cur.seenFullCircle())
 		return {};
 
 	return points;
