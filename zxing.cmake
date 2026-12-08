@@ -18,6 +18,7 @@ macro(zxing_add_package_stb)
             include(FetchContent)
             FetchContent_Declare (stb
                 GIT_REPOSITORY https://github.com/nothings/stb.git
+                GIT_TAG 9f755b6 # v2.32, see #1203
             )
             FetchContent_MakeAvailable (stb)
             add_library(stb::stb INTERFACE IMPORTED)
