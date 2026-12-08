@@ -58,7 +58,7 @@ class Barcode(val cValue: CValuesRef<ZXing_Barcode>) {
 
 	@ExperimentalWriterApi
 	constructor(text: String, opts: CreatorOptions) : this(
-		ZXing_CreateBarcodeFromText(text, text.length, opts.cValue)
+		ZXing_CreateBarcodeFromText(text, text.encodeToByteArray().size, opts.cValue)
 			?: throw BarcodeConstructionException(ZXing_LastErrorMsg()?.toKStringNullPtrHandledAndFree())
 	)
 

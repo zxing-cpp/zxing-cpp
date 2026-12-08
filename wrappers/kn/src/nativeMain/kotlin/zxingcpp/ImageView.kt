@@ -64,9 +64,8 @@ fun ZXing_ImageFormat.parseIntoImageFormat(): ImageFormat? =
 @OptIn(ExperimentalForeignApi::class)
 class Image(val cValue: CValuesRef<ZXing_Image>) {
 	val data: ByteArray
-		get() = ZXing_Image_data(cValue)?.run {
-			readBytes(width * height).also { ZXing_free(this) }
-		}?.takeUnless { it.isEmpty() } ?: throw OutOfMemoryError()
+		get() = ZXing_Image_data(cValue)?.readBytes(width * height)
+			?.takeUnless { it.isEmpty() } ?: throw OutOfMemoryError()
 	val width: Int get() = ZXing_Image_width(cValue)
 	val height: Int get() = ZXing_Image_height(cValue)
 	val format: ImageFormat

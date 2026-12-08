@@ -62,6 +62,37 @@ class BarcodeReaderTest {
 
 	@Test
 	@OptIn(ExperimentalNativeApi::class, ExperimentalWriterApi::class)
+	fun `image data can be read repeatedly`() {
+		val image = Barcode("ABC", CreatorOptions(BarcodeFormat.DataMatrix).apply {
+			options = "forceSquare"
+		}).toImage(WriterOptions().apply {
+			scale = 1
+			addHRT = false
+			addQuietZones = false
+		})
+
+		repeat(100) {
+			assertEquals(image.width * image.height, image.data.size)
+		}
+	}
+
+	@Test
+	@OptIn(ExperimentalNativeApi::class, ExperimentalWriterApi::class)
+	fun `create write and read barcode with Unicode text`() {
+		val text = "Grüße 123"
+		val barcode = Barcode(text, BarcodeFormat.QRCode)
+		val image = barcode.toImage()
+
+		val res = BarcodeReader.read(image.toImageView()).firstOrNull()
+
+		assertNotNull(res)
+		assert(res.isValid)
+		assertEquals(BarcodeFormat.QRCode, res.format)
+		assertEquals(text, res.text)
+	}
+
+	@Test
+	@OptIn(ExperimentalNativeApi::class, ExperimentalWriterApi::class)
 	fun `create write and read barcode with bytes`() {
 		val text = "I have the best words."
 		val barcode = Barcode(text.encodeToByteArray(), BarcodeFormat.DataMatrix)
