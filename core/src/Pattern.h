@@ -74,6 +74,7 @@ public:
 	bool isValid(int n) const { return _data && _data >= _base && _data + n <= _end; }
 	bool isValid() const { return isValid(size()); }
 	int spaceInFront() const { return isAtFirstBar() ? INT_MAX : _data[-1]; }
+	int spaceBehind() const { return isAtLastBar() ? INT_MAX : _data + _size >= _end ? 0 : _data[_size]; }
 
 	template<bool acceptIfAtFirstBar = false>
 	bool hasQuietZoneBefore(float scale) const
@@ -260,8 +261,7 @@ bool IsRightGuard(const PatternView& view, const FixedPattern<N, SUM, IS_SPARSE>
 	assert(view.size() == pattern.size());
 	if (!view.isValid())
 		return false;
-	int spaceInPixel = view.isAtLastBar() ? std::numeric_limits<int>::max() : *view.end();
-	return IsPattern<E2E>(view, pattern, spaceInPixel, minQuietZone, moduleSizeRef) != 0;
+	return IsPattern<E2E>(view, pattern, view.spaceBehind(), minQuietZone, moduleSizeRef) != 0;
 }
 
 template<int LEN, typename Pred>
