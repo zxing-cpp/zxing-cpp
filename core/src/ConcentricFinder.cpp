@@ -126,8 +126,10 @@ std::optional<ConcentricPattern> CenterOfRing(const BitMatrix& image, PointI cen
 		center.x * 5 + 2, center.y * 5 + 2, width, nth, requireCircle, nP, meanR, variation, C, mR, MR, neighbourMask, meanP.x * 5,
 		meanP.y * 5, centerMove);
 #endif
-	// C > 12 means that the edge is very irregular, centerMove > 0.5 means the center moved more than half the estimated width of the ring
-	if (requireCircle && (C > 12 || centerMove > 0.5))
+	// C > 20 means that the edge is very irregular, centerMove > 0.5 means the center moved more than half the estimated width
+	// of the ring. A single diagonal pixel bridging the white ring makes the walk trace both sides of it, which roughly doubles C
+	// (~18 instead of ~9, see #1207), so the limit must stay above that.
+	if (requireCircle && (C > 20 || centerMove > 0.5))
 		return {};
 
 	return ConcentricPattern{meanP, meanRToSquareWidth(meanR)};
