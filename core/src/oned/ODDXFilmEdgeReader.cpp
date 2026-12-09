@@ -186,8 +186,8 @@ BarcodeData DXFilmEdgeReader::decodePattern(int rowNumber, PatternView& next, st
 		next.shift(1);
 	}
 
-	// Check the data track length
-	if (dataBits.size() != clock->dataLength())
+	// Check the data track length and make sure we are back on a bar
+	if (dataBits.size() != clock->dataLength() || next.index() % 2 != 0)
 		return {};
 
 	next = next.subView(0, DATA_STOP_PATTERN.size());
