@@ -70,8 +70,6 @@ class Barcode
 {
 	using Data = BarcodeData;
 
-	std::shared_ptr<Data> d;
-
 	Barcode& setReaderOptions(const ReaderOptions& opts);
 
 	friend Barcode MergeStructuredAppendSequence(const Barcodes&);
@@ -86,6 +84,8 @@ class Barcode
 public:
 	Barcode();
 	Barcode(Barcode::Data&& data);
+
+	std::shared_ptr<Data> d;
 
 	/// Returns whether the barcode is valid, i.e. it contains a successfully decoded or created symbol.
 	bool isValid() const;
