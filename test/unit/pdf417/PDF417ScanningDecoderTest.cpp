@@ -41,3 +41,22 @@ TEST(PDF417ScanningDecoderTest, BadSymbolLengthDescriptor)
 		EXPECT_EQ(codewords[0], 2);
 	}
 }
+
+TEST(PDF417ScanningDecoderTest, TooManyCodewords)
+{
+	{
+		std::vector<int> codewords(928, 0); // the maximum for a PDF417 symbol
+
+		EXPECT_NO_THROW(DecodeCodewords(codewords, 2));
+	}
+	{
+		std::vector<int> codewords(929, 0);
+
+		EXPECT_EQ(DecodeCodewords(codewords, 2).error(), Error::Format);
+	}
+	{
+		std::vector<int> codewords(90 * 30, 0); // maximum number of rows and columns
+
+		EXPECT_EQ(DecodeCodewords(codewords, 64).error(), Error::Format);
+	}
+}

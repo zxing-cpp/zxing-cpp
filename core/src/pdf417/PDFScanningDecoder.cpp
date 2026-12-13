@@ -387,7 +387,8 @@ static bool VerifyCodewordCount(std::vector<int>& codewords, int numECCodewords)
 
 DecoderResult DecodeCodewords(std::vector<int>& codewords, int numECCodewords, std::span<const int> erasures, bool microPDF417)
 {
-	if (codewords.empty())
+	// The number of rows and columns is derived from unreliable data, so their product may exceed what is possible in a symbol.
+	if (codewords.empty() || Size(codewords) > CodewordDecoder::MAX_CODEWORDS_IN_BARCODE)
 		return FormatError();
 
 	auto res = ReedSolomonDecode(RSField::PDF417, codewords, numECCodewords, erasures);
