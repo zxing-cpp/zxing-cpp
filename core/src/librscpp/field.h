@@ -68,17 +68,17 @@ public:
 	using value_type = T;
 
 	// 2 to the power of a
-	T exp(T a) const { return _expTable.at((a)); }
+	T exp(T a) const { return _expTable.at(a); }
 
 	// base 2 log of a
 	T log(T a) const
 	{
 		assert(a != 0);
-		return _logTable.at((a));
+		return _logTable.at(a);
 	}
 
 	// multiplicative inverse of a (== 1/a)
-	T inv(T a) const { return _expTable[_size - 1 - log(a)]; }
+	T inv(T a) const { return _expTable[order() - log(a)]; }
 
 	// product of a and b
 	T mul(T a, T b) const noexcept
@@ -88,13 +88,14 @@ public:
 
 		// this is in the hot path, operator[] is around 20% faster than at() for the unit tests
 #ifdef LIBRSCPP_SAVE_MEMORY
-		return _expTable[fast_mod(HP(_logTable[a]) + HP(_logTable[b]), _size - 1)];
+		return _expTable[fast_mod(HP(_logTable[a]) + HP(_logTable[b]), order())];
 #else
 		return _expTable[HP(_logTable[a]) + HP(_logTable[b])];
 #endif
 	}
 
 	int size() const noexcept { return _size; }
+	int order() const noexcept { return _size - 1; }
 
 	// first consecutive root of the RS generator polynomial, sometimes also called "b" or "base"
 	int fcr() const noexcept { return _fcr; }

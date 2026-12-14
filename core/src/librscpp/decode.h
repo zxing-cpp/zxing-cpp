@@ -87,7 +87,7 @@ static std::vector<int> find_magnitudes(const Poly<Field>& evaluator, const Poly
 		if (field.fcr() == 1) {
 			res[i] = field.mul(res[i], xiInverse);
 		} else if (field.fcr() > 1) {
-			int factor = field.exp((field.log(xiInverse)) * field.fcr()) % (field.size() - 1);
+			int factor = field.exp((field.log(xiInverse)) * field.fcr()) % field.order();
 			res[i] = field.mul(res[i], factor);
 		}
 	}
