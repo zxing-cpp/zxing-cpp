@@ -145,6 +145,13 @@ BarcodeData DXFilmEdgeReader::decodePattern(int rowNumber, PatternView& next, st
 	if (!next.isValid())
 		return {};
 
+	// Inverted data with a five-module quiet zone can also match a normal clock.
+	auto data = next;
+	if (auto result = decodeData(rowNumber, data, *dxState); result.isValid()) {
+		next = data;
+		return result;
+	}
+
 	// Check if the 4x1 pattern is part of a clock track.
 	for (bool inverted : {false, true}) {
 		if (inverted && (!_opts.tryInvert() || next.index() == 0))
@@ -161,12 +168,15 @@ BarcodeData DXFilmEdgeReader::decodePattern(int rowNumber, PatternView& next, st
 		}
 	}
 
-	// Without at least one clock track, we stop here
+	return {};
+}
+
+BarcodeData DXFilmEdgeReader::decodeData(int rowNumber, PatternView& next, DecodingState& state) const
+{
+	auto dxState = static_cast<DXFEState*>(&state);
 	if (dxState->clocks.empty())
 		return {};
 
-	// If the 4x1 pattern isn't part of a clock,
-	// check if it can be the beginning of the data track
 	constexpr float minDataQuietZone = 0.5;
 	Clock* clock = nullptr;
 	for (bool inverted : {false, true}) {
@@ -209,7 +219,7 @@ BarcodeData DXFilmEdgeReader::decodePattern(int rowNumber, PatternView& next, st
 	}
 
 	// Check the data track length and make sure we are back on a bar
-	if (dataBits.size() != clock->dataLength() || next.index() % 2 != 0)
+	if (dataBits.size() != clock->dataLength() || next.index() % 2 != clock->inverted)
 		return {};
 
 	next = next.subView(0, DATA_STOP_PATTERN.size());

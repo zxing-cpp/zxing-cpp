@@ -17,6 +17,8 @@ namespace ZXing::OneD {
 
 class DXFilmEdgeReader : public RowReader
 {
+	BarcodeData decodeData(int rowNumber, PatternView& next, DecodingState& state) const;
+
 public:
 	using RowReader::RowReader;
 

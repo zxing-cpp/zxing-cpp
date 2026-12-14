@@ -18,6 +18,7 @@
 #include "gtest/gtest.h"
 
 #include <iomanip>
+#include <vector>
 
 using namespace ZXing;
 using namespace testing;
@@ -60,6 +61,30 @@ TEST(CreateBarcodeTest, DXFilmEdgeInversion)
 							}
 						}
 					}
+}
+
+TEST(CreateBarcodeTest, DXFilmEdgeInvertedForward)
+{
+	// With a five-module black quiet zone, the start of inverted 85-8 matches a normal clock track.
+	// The two- and eight-module margins exercise the same data without that ambiguity.
+	auto code = CreateBarcodeFromText("85-8", DXFilmEdge);
+	auto symbol = code.symbol();
+	for (int margin : {2, 5, 8}) {
+		SCOPED_TRACE(margin);
+		// Copy the inverted symbol at one pixel per module, leaving eight black modules on the right.
+		int width = margin + symbol.width() + 8;
+		std::vector<uint8_t> pixels(width * symbol.height());
+		for (int y = 0; y < symbol.height(); ++y)
+			for (int x = 0; x < symbol.width(); ++x)
+				pixels[y * width + margin + x] = 255 - *symbol.data(x, y);
+
+		auto result = ReadBarcode({pixels.data(), width, symbol.height(), ImageFormat::Lum},
+								  ReaderOptions().formats(DXFilmEdge).tryInvert(true).binarizer(Binarizer::FixedThreshold));
+		EXPECT_EQ(result.text(), "85-8");
+		EXPECT_TRUE(result.isInverted());
+		// A successful reverse read could otherwise hide a missed left-to-right decode.
+		EXPECT_EQ(result.rotation(), 0);
+	}
 }
 
 TEST(CreateBarcodeTest, DXFilmEdgeInvertedRequiresTrailingQuietZone)
