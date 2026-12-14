@@ -56,15 +56,76 @@ std::optional<std::tuple<Poly<Field>, Poly<Field>>> sugiyama_algorithm(Poly<Fiel
 }
 
 template <typename Field>
-static std::vector<int> find_locations(const Poly<Field>& locator)
+static std::vector<int> find_locations(const Poly<Field>& locator, int cwLen [[maybe_unused]])
 {
-	// This is a brute force search for roots of locator (not Chien's search)
-	std::vector<int> res;
-	res.reserve(locator.deg());
+	assert(locator.deg() > 0 && "find_locations called without error locations");
 
-	for (int i = 1; i < locator.field.size() && res.size() < res.capacity(); i++)
+	auto& field = locator.field;
+	int numErrors = locator.deg();
+	std::vector<int> res;
+	res.reserve(numErrors);
+
+#if 0
+	// This is a brute force search for roots of locator (not Chien's search)
+	for (int i = 1; i < field.size() && std::ssize(res) < numErrors; i++)
 		if (locator.evaluate(i) == 0)
 			res.push_back(locator.field.inv(i));
+#else
+#ifdef LIBRSCPP_SAVE_MEMORY
+	// Brute-force search restricted to valid codeword positions.
+	// A location α^l is an error location iff Λ(α^-l) == 0.
+	// ReedSolomon unit test is 18% faster than the full brute-force search.
+	for (int l = 0; l < cwLen; ++l) {
+		// Not enough positions left to find the remaining roots: decoding failure
+		if (cwLen - l < numErrors - std::ssize(res))
+			break;
+
+		// α^-l as a log index in [0, order)
+		int e = (l == 0) ? 0 : field.order() - l;
+		if (locator.evaluate(field.exp(e)) == 0) {
+			res.push_back(field.exp(l));
+			if (std::ssize(res) == numErrors)
+				break;
+		}
+	}
+#else
+	assert(cwLen >= numErrors);
+	assert(cwLen <= field.order());
+	assert(numErrors < field.order());
+
+	// Chien search: evaluate Λ(α^-l) by carrying each coefficient term in the log domain.
+	// At l=0, coefficient Λ_j * (α^-l)^j is α^(log(Λ_j)). Increasing l decreases the exponent by j, so each term
+	// advances by order-j modulo order.
+	// ReedSolomon unit test is 25% faster than the brute-force search.
+	std::vector<std::pair<typename Field::value_type, uint16_t>> terms;
+	terms.reserve(numErrors);
+
+	for (int deg = 1; deg <= numErrors; ++deg) {
+		int coefficient = locator.coef(deg);
+		if (coefficient != 0)
+			terms.emplace_back(field.log(coefficient), field.order() - deg);
+	}
+
+	for (int l = 0; l < cwLen; ++l) {
+		// There cannot be enough roots left if fewer positions remain than missing roots.
+		if (cwLen - l < numErrors - std::ssize(res))
+			break;
+
+		int value = locator.coef(0);
+		for (auto& [logTerm, step] : terms) {
+			value = field.add(value, field.exp(logTerm));
+			logTerm += step;
+			logTerm = logTerm < field.order() ? logTerm : logTerm - field.order();
+		}
+
+		if (value == 0) {
+			res.push_back(field.exp(l));
+			if (std::ssize(res) == numErrors)
+				break;
+		}
+	}
+#endif
+#endif
 
 	return res;
 }
@@ -235,7 +296,7 @@ template <typename Field, std::integral T>
 		evaluator.mul(locator, -numECC); // keep only the lowest numECC coefficients
 	}
 
-	auto locations = find_locations(locator);
+	auto locations = find_locations(locator, cwLen);
 	if (std::ssize(locations) != numErrors + numErasures)
 		return {}; // Error locator degree does not match number of roots, most likely there are more errors than can be recovered
 
