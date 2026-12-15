@@ -9,6 +9,7 @@
 #include "Barcode.h"
 #include "BitMatrix.h"
 #include "DecoderResult.h"
+#include "Log.h"
 #include "PDFBarcodeMetadata.h"
 #include "PDFBarcodeValue.h"
 #include "PDFCodewordDecoder.h"
@@ -18,7 +19,11 @@
 #include "ReedSolomon.h"
 #include "ZXAlgorithms.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <random>
 
 namespace ZXing {
 namespace Pdf417 {
@@ -404,11 +409,7 @@ DecoderResult DecodeCodewords(std::vector<int>& codewords, int numECCodewords, s
 
 /**
 * This method deals with the fact, that the decoding process doesn't always yield a single most likely value. The
-* current error correction implementation doesn't deal with erasures very well, so it's better to provide a value
-* for these ambiguous codewords instead of treating it as an erasure. The problem is that we don't know which of
-* the ambiguous values to choose. We try decode using the first value, and if that fails, we use another of the
-* ambiguous values and try to decode again. This usually only happens on very hard to read and decode barcodes,
-* so decoding the normal barcodes is not affected by this.
+* ambiguous codewords can first be treated as erasures. If that fails, try combinations of candidate values.
 *
 * @param erasureArray contains the indexes of erasures
 * @param ambiguousIndexes array with the indexes that have more than one most likely value
@@ -416,37 +417,56 @@ DecoderResult DecodeCodewords(std::vector<int>& codewords, int numECCodewords, s
 * be the same length as the ambiguousIndexes array
 */
 static DecoderResult CreateDecoderResultFromAmbiguousValues(int ecLevel, std::vector<int>& codewords,
-	const std::vector<int>& erasureArray, const std::vector<int>& ambiguousIndexes,
-	const std::vector<std::vector<int>>& ambiguousIndexValues)
+	std::vector<int>&& erasureArray, std::vector<int>&& ambiguousIndexes, std::vector<std::vector<int>>&& ambiguousIndexValues)
 {
-	std::vector<int> ambiguousIndexCount(ambiguousIndexes.size(), 0);
-
-	int tries = 100;
-	while (tries-- > 0) {
-		for (size_t i = 0; i < ambiguousIndexCount.size(); i++) {
-			codewords[ambiguousIndexes[i]] = ambiguousIndexValues[i][ambiguousIndexCount[i]];
+	// TODO: reconsider the whole retry strategy for ambiguous values
+	constexpr int maxAmbiguousAttempts = 16;
+	int combinationCount = 1;
+	for (const auto& values : ambiguousIndexValues) {
+		// with too many possible combinations, it is not worth trying more then the default
+		if (combinationCount > 100'000 / Size(values)) {
+			combinationCount = 1;
+			break;
 		}
-		auto result = DecodeCodewords(codewords, NumECCodeWords(ecLevel), erasureArray);
+		combinationCount *= values.size();
+	}
+
+	const int numEC = NumECCodeWords(ecLevel);
+	if (Size(erasureArray) > numEC - 2)
+		return ChecksumError();
+
+	if (!ambiguousIndexes.empty() && Size(erasureArray) + Size(ambiguousIndexes) <= numEC - 2) {
+		auto combinedErasures = erasureArray;
+		combinedErasures.insert(combinedErasures.end(), ambiguousIndexes.begin(), ambiguousIndexes.end());
+		auto result = DecodeCodewords(codewords, numEC, combinedErasures);
+		if (result.error() != Error::Checksum)
+			return result;
+	}
+
+	const bool budgetLimited = combinationCount > maxAmbiguousAttempts;
+	int tries = budgetLimited ? maxAmbiguousAttempts : std::max(combinationCount, 1);
+	std::mt19937 random(0);
+	for (int attempt = 0; attempt < tries; ++attempt) {
+		int combination = attempt;
+		for (size_t i = 0; i < ambiguousIndexes.size(); ++i) {
+			int count = Size(ambiguousIndexValues[i]);
+			int index =
+				budgetLimited && attempt > 0 ? std::uniform_int_distribution<int>(0, count - 1)(random) : combination % count;
+			combination /= count;
+			codewords[ambiguousIndexes[i]] = ambiguousIndexValues[i][index];
+		}
+		auto result = DecodeCodewords(codewords, numEC, erasureArray);
 		if (result.error() != Error::Checksum) {
+			if (attempt > 0)
+				log_l("pdf417 successful after retries: %d, %d codewords, %d numEC, %d erasures, %d ambiguous, %d combinations\n",
+					  attempt, Size(codewords), numEC, Size(erasureArray), Size(ambiguousIndexes), combinationCount);
 			return result;
 		}
-
-		if (ambiguousIndexCount.empty()) {
-			return ChecksumError();
-		}
-		for (size_t i = 0; i < ambiguousIndexCount.size(); i++) {
-			if (ambiguousIndexCount[i] < Size(ambiguousIndexValues[i]) - 1) {
-				ambiguousIndexCount[i]++;
-				break;
-			}
-			else {
-				ambiguousIndexCount[i] = 0;
-				if (i == ambiguousIndexCount.size() - 1) {
-					return ChecksumError();
-				}
-			}
-		}
 	}
+	if (budgetLimited)
+		log_t("pdf417 failure after retries: %d tries, %d codewords, %d numEC, %d erasures, %d ambiguous, %d combinations\n",
+			  tries, Size(codewords), numEC, Size(erasureArray), Size(ambiguousIndexes), combinationCount);
+
 	return ChecksumError();
 }
 
@@ -465,22 +485,19 @@ static DecoderResult CreateDecoderResult(DetectionResult& detectionResult)
 		for (int column = 0; column < detectionResult.barcodeColumnCount(); column++) {
 			auto values = barcodeMatrix[row][column + 1].value();
 			int codewordIndex = row * detectionResult.barcodeColumnCount() + column;
-			if (values.empty()) {
+			codewords[codewordIndex] = values.empty() ? 0 : values.front();
+			if (values.empty() || Size(values) > 3) {
 				erasures.push_back(codewordIndex);
 			}
-			else if (values.size() == 1) {
-				codewords[codewordIndex] = values[0];
-			}
-			else {
+			else if (Size(values) > 1) {
 				ambiguousIndexesList.push_back(codewordIndex);
-				ambiguousIndexValues.push_back(values);
+				ambiguousIndexValues.push_back(std::move(values));
 			}
 		}
 	}
-	return CreateDecoderResultFromAmbiguousValues(detectionResult.barcodeECLevel(), codewords, erasures,
-												  ambiguousIndexesList, ambiguousIndexValues);
+	return CreateDecoderResultFromAmbiguousValues(detectionResult.barcodeECLevel(), codewords, std::move(erasures),
+												  std::move(ambiguousIndexesList), std::move(ambiguousIndexValues));
 }
-
 
 // TODO don't pass in minCodewordWidth and maxCodewordWidth, pass in barcode columns for start and stop pattern
 // columns. That way width can be deducted from the pattern column.

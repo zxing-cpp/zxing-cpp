@@ -22,7 +22,6 @@
 #include "ReaderOptions.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <limits>
 #include <utility>
 #include <vector>
