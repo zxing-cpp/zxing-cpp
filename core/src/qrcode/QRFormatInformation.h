@@ -9,11 +9,13 @@
 
 #include "QRErrorCorrectionLevel.h"
 
+#include <cassert>
 #include <cstdint>
 
 namespace ZXing::QRCode {
 
 static constexpr uint32_t FORMAT_INFO_MASK_MODEL2 = 0x5412;
+static constexpr uint32_t FORMAT_INFO_MASK_MODEL2_QUIRK = 0;
 static constexpr uint32_t FORMAT_INFO_MASK_MODEL1 = 0x2825;
 static constexpr uint32_t FORMAT_INFO_MASK_MICRO = 0x4445;
 static constexpr uint32_t FORMAT_INFO_MASK_RMQR = 0x1FAB2; // Finder pattern side
@@ -48,7 +50,11 @@ public:
 		case FORMAT_INFO_MASK_MICRO: return Type::Micro;
 		case FORMAT_INFO_MASK_RMQR: [[fallthrough]];
 		case FORMAT_INFO_MASK_RMQR_SUB: return Type::rMQR;
-		default: return Type::Model2;
+		case FORMAT_INFO_MASK_MODEL2: [[fallthrough]];
+		case FORMAT_INFO_MASK_MODEL2_QUIRK: return Type::Model2;
+		default: // can not happen, is programming error
+			assert(false && "Unknown format info mask");
+			return (Type)-1;
 		}
 	}
 
