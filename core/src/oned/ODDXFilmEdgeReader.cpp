@@ -183,8 +183,8 @@ BarcodeData DXFilmEdgeReader::decodeData(int rowNumber, PatternView& next, Decod
 		if (inverted && !_opts.tryInvert())
 			break;
 		auto candidate = next.subView(inverted ? 1 : 0);
-		clock = dxState->findClock(candidate.pixelsInFront(), rowNumber, inverted);
-		if (clock && IsPattern(candidate, DATA_START_PATTERN, minDataQuietZone)) {
+		if (IsPattern(candidate, DATA_START_PATTERN, minDataQuietZone)
+			&& (clock = dxState->findClock(candidate.pixelsInFront(), rowNumber, inverted))) {
 			next = candidate;
 			break;
 		}
