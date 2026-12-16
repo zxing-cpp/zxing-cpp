@@ -13,10 +13,12 @@
 #include "ReadBarcode.h"
 #endif
 #include "CreateBarcode.h"
+#include "WriteBarcode.h"
 
 #include "gtest/gtest.h"
 
 #include <iomanip>
+#include <vector>
 
 using namespace ZXing;
 using namespace testing;
@@ -34,6 +36,105 @@ TEST(CreateBarcodeTest, EqualCreatedBarcodes)
 
 	EXPECT_EQ(a, b);
 }
+
+#if defined(ZXING_READERS) && ZXING_ENABLE_1D
+TEST(CreateBarcodeTest, DXFilmEdgeInversion)
+{
+	for (auto text : {"77-2", "77-2/62A"})
+		for (bool inverted : {false, true})
+			for (bool tryInvert : {false, true})
+				for (int rotation : {0, 270})
+					for (auto binarizer : {Binarizer::LocalAverage, Binarizer::GlobalHistogram, Binarizer::FixedThreshold,
+										   Binarizer::BoolCast}) {
+						SCOPED_TRACE(Message() << text << " inverted=" << inverted << " tryInvert=" << tryInvert
+											   << " rotation=" << rotation << " binarizer=" << int(binarizer));
+						auto image = WriteBarcodeToImage(CreateBarcodeFromText(text, DXFilmEdge),
+													WriterOptions().scale(5).invert(inverted).rotate(rotation));
+						// Empty formats exercises the default multi-format reader as well as DX-only reading.
+						for (auto formats : {BarcodeFormats(DXFilmEdge), BarcodeFormats()}) {
+							auto result = ReadBarcode(image, ReaderOptions().formats(formats).tryInvert(tryInvert).binarizer(binarizer));
+							EXPECT_EQ(result.isValid(), !inverted || tryInvert);
+							if (result.isValid()) {
+								EXPECT_EQ(result.format(), DXFilmEdge);
+								EXPECT_EQ(result.text(), text);
+								EXPECT_EQ(result.isInverted(), inverted);
+							}
+						}
+					}
+}
+
+TEST(CreateBarcodeTest, DXFilmEdgeInvertedForward)
+{
+	// With a five-module black quiet zone, the start of inverted 85-8 matches a normal clock track.
+	// The two- and eight-module margins exercise the same data without that ambiguity.
+	auto code = CreateBarcodeFromText("85-8", DXFilmEdge);
+	auto symbol = code.symbol();
+	for (int margin : {2, 5, 8}) {
+		SCOPED_TRACE(margin);
+		// Copy the inverted symbol at one pixel per module, leaving eight black modules on the right.
+		int width = margin + symbol.width() + 8;
+		std::vector<uint8_t> pixels(width * symbol.height());
+		for (int y = 0; y < symbol.height(); ++y)
+			for (int x = 0; x < symbol.width(); ++x)
+				pixels[y * width + margin + x] = 255 - *symbol.data(x, y);
+
+		auto result = ReadBarcode({pixels.data(), width, symbol.height(), ImageFormat::Lum},
+								  ReaderOptions().formats(DXFilmEdge).tryInvert(true).binarizer(Binarizer::FixedThreshold));
+		EXPECT_EQ(result.text(), "85-8");
+		EXPECT_TRUE(result.isInverted());
+		// A successful reverse read could otherwise hide a missed left-to-right decode.
+		EXPECT_EQ(result.rotation(), 0);
+	}
+}
+
+TEST(CreateBarcodeTest, DXFilmEdgeInvertedRequiresTrailingQuietZone)
+{
+	// An inverted data track ends with white/black/white, followed by a black quiet zone.
+	// Cropping off that quiet zone used to make IsRightGuard read past the pattern row.
+	auto options = ReaderOptions().formats(DXFilmEdge).tryInvert(true).tryRotate(false).tryDownscale(false)
+						 .binarizer(Binarizer::FixedThreshold);
+	// Check both DX variants: without and with a frame number.
+	for (auto text : {"77-2", "77-2/62A"}) {
+		SCOPED_TRACE(text);
+		auto image = WriteBarcodeToImage(CreateBarcodeFromText(text, DXFilmEdge), WriterOptions().scale(5).invert(true));
+
+		// The writer places the clock above the data. On a data row, skip the black right margin
+		// backwards to find the last white pixel of the stop pattern; keep that pixel when cropping.
+		int dataRow = image.height() / 2;
+		int stopEnd = image.width();
+		while (stopEnd > 0 && *image.data(stopEnd - 1, dataRow) == 0)
+			--stopEnd;
+		ASSERT_GT(stopEnd, 0);
+		ASSERT_GT(image.width() - stopEnd, 1);
+
+		// Check if the barcode is readable with different quiet zones past the data track:
+		// Case 1. Full image with big enough quiet zone: the barcode is readable and detected
+		auto result = ReadBarcode(image, options);
+		ASSERT_TRUE(result.isValid());
+		EXPECT_EQ(result.text(), text);
+		EXPECT_TRUE(result.isInverted());
+
+		// Case 2. A quiet zone that is too small past the stop pattern: reject
+		EXPECT_FALSE(ReadBarcode(image.cropped(0, 0, stopEnd + 1, image.height()), options).isValid());
+
+		// Case 3. No quiet zone past the stop pattern: do not read past the end of the row, it should reject safely
+		EXPECT_FALSE(ReadBarcode(image.cropped(0, 0, stopEnd, image.height()), options).isValid());
+	}
+}
+
+TEST(CreateBarcodeTest, DXFilmEdgeInversionDoesNotEnableOtherLinearReaders)
+{
+	for (bool inverted : {false, true}) {
+		auto image = WriteBarcodeToImage(CreateBarcodeFromText("123456", Code128), WriterOptions().scale(5).invert(inverted));
+		auto result = ReadBarcode(image, ReaderOptions().formats(Code128 | DXFilmEdge).tryInvert(true));
+		EXPECT_EQ(result.isValid(), !inverted);
+		if (result.isValid()) {
+			EXPECT_EQ(result.format(), Code128);
+			EXPECT_EQ(result.text(), "123456");
+		}
+	}
+}
+#endif
 
 static void check(int line, std::string_view input, CreatorOptions cOpts, std::string_view symbologyIdentifier, std::string_view text,
 				  std::string_view bytes, bool hasECI, std::string_view textECI, std::string_view bytesECI, std::string_view HRI,
