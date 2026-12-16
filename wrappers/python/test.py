@@ -57,6 +57,14 @@ class TestReadWrite(unittest.TestCase):
 		self.assertEqual(res.symbology_identifier, "]Q1")
 		self.assertEqual(res.extra["Version"], '2')
 
+	def test_none_formats(self):
+		img = zxingcpp.create_barcode("test", BF.QRCode).to_image(scale=3)
+		self.check_res(zxingcpp.read_barcode(img, formats=None), BF.QRCode, "test")
+		res, = zxingcpp.read_barcodes(img, formats=None)
+		self.check_res(res, BF.QRCode, "test")
+		self.assertIsNone(zxingcpp.read_barcode(img, formats=BF.Code128))
+		self.assertEqual(zxingcpp.read_barcodes(img, formats=[BF.Code128]), [])
+
 	def test_create_from_str(self):
 		format = BF.Code128
 		text = "I have the best words."
