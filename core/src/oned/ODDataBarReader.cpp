@@ -171,7 +171,7 @@ BarcodeData DataBarReader::decodePattern(int rowNumber, PatternView& next, std::
 		state = std::make_unique<State>();
 	auto* prevState = static_cast<State*>(state.get());
 
-	if (_opts.hasFormat(BarcodeFormat::DataBarOmni) && !_opts.hasFormat(BarcodeFormat::DataBar) && !_opts.tryHarder()) {
+	if (!stacked) {
 		// non-stacked version
 		(void)state;
 		next = next.subView(-1, FULL_PAIR_SIZE + 1); // +1 reflects the guard pattern on the right, see IsRightPair());
