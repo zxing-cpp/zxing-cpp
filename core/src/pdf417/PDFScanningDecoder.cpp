@@ -34,6 +34,9 @@ using ModuleBitCountType = std::array<int, CodewordDecoder::BARS_IN_MODULE>;
 
 static int AdjustCodewordStartColumn(const BitMatrix& image, int minColumn, int maxColumn, bool leftToRight, int codewordStartColumn, int imageRow)
 {
+	if (codewordStartColumn < minColumn || codewordStartColumn >= maxColumn)
+		return codewordStartColumn;
+
 	int correctedStartColumn = codewordStartColumn;
 	int increment = leftToRight ? -1 : 1;
 	// there should be no black pixels before the start column. If there are, then we need to start earlier.
@@ -45,6 +48,12 @@ static int AdjustCodewordStartColumn(const BitMatrix& image, int minColumn, int 
 			}
 			correctedStartColumn += increment;
 		}
+		if (i == 0) {
+			if (correctedStartColumn < minColumn)
+				return minColumn;
+			if (correctedStartColumn >= maxColumn)
+				return maxColumn - 1;
+		}
 		increment = -increment;
 		leftToRight = !leftToRight;
 	}
@@ -53,6 +62,11 @@ static int AdjustCodewordStartColumn(const BitMatrix& image, int minColumn, int 
 
 static bool GetModuleBitCount(const BitMatrix& image, int minColumn, int maxColumn, bool leftToRight, int startColumn, int imageRow, ModuleBitCountType& moduleBitCount)
 {
+	if (leftToRight && startColumn < minColumn)
+		return false;
+	if (!leftToRight && startColumn >= maxColumn)
+		return false;
+
 	int imageColumn = startColumn;
 	size_t moduleNumber = 0;
 	int increment = leftToRight ? 1 : -1;
@@ -68,7 +82,8 @@ static bool GetModuleBitCount(const BitMatrix& image, int minColumn, int maxColu
 			previousPixelValue = !previousPixelValue;
 		}
 	}
-	return moduleNumber == moduleBitCount.size() || (imageColumn == (leftToRight ? maxColumn : minColumn) && moduleNumber == moduleBitCount.size() - 1);
+	return moduleNumber == moduleBitCount.size() ||
+		(imageColumn == (leftToRight ? maxColumn : minColumn - 1) && moduleNumber == moduleBitCount.size() - 1);
 }
 
 static bool CheckCodewordSkew(int codewordSize, int minCodewordWidth, int maxCodewordWidth)
