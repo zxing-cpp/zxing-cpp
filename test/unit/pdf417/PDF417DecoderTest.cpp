@@ -484,6 +484,18 @@ TEST(PDF417DecoderTest, ECIMultipleByte)
 	EXPECT_EQ(decode({ 38, 927, 10, 901, 927, 20, 246, 877, 166, 106, 797, 927, 30, 927, 29, 415, 537, 357, 329, 194,
 		927, 8, 927, 9, 225, 926, 899, 898, 927, 22, 0x90, 927, 4, 900, 913, 0xAC, 925, 1 }),
 		L"\u70B9\u8317\u30C6\u9F44\u8180\u8D67\u03B1\u0452\u0179");
+
+	// An ECI inside a 901 5-codeword block is invalid.
+	EXPECT_FALSE(valid({ 16, 927, 4, 901, 65, 66, 67, 68, 927, 3, 109, 326, 368, 127, 330, 71 }));
+
+	// An ECI inside a 924 5-codeword block is invalid.
+	EXPECT_FALSE(valid({ 9, 924, 246, 877, 166, 927, 20, 106, 797 }));
+
+	// A 901 sequence ending after an ECI can leave a final 5-codeword set as 5 bytes.
+	EXPECT_EQ(decode({9, 901, 65, 66, 67, 68, 69, 927, 3}), L"ABCDE");
+
+	// An ECI between two complete 924 5-codeword blocks is valid.
+	EXPECT_EQ(decode({14, 924, 109, 326, 368, 127, 330, 927, 20, 109, 326, 368, 127, 330}), L"ABCDEFABCDEF");
 }
 
 TEST(PDF417DecoderTest, ECIMultipleNumeric)
