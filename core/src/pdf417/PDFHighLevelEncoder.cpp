@@ -495,6 +495,13 @@ HighLevelEncoder::EncodeHighLevel(const std::wstring& msg, Compaction compaction
 	std::vector<int> highLevel;
 	highLevel.reserve(highLevel.size() + msg.length());
 
+	if (compaction == Compaction::NUMERIC) {
+		for (int i = 0; i < Size(msg); ++i) {
+			if (!IsDigit(msg[i]))
+				throw std::invalid_argument("Non-encodable character detected for Compaction::NUMERIC");
+		}
+	}
+
 	//the codewords 0..928 are encoded as Unicode characters
 	if (encoding != CharacterSet::ISO8859_1) {
 		EncodingECI(ToInt(ToECI(encoding)), highLevel);

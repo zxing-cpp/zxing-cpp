@@ -455,12 +455,18 @@ static BarcodeMatrix EncodeLowLevel(const std::vector<int>& fullCodewords, int c
 * @param sourceCodeWords number of codewords
 * @param errorCorrectionCodeWords number of error correction codewords
 */
+static constexpr int MAX_COLUMNS_IN_BARCODE = 30;
+static constexpr int MAX_ROWS_IN_BARCODE = 90;
+static constexpr int MAX_CODEWORDS_IN_BARCODE = 928;
+
 static void DetermineDimensions(int minCols, int maxCols, int minRows, int maxRows, int sourceCodeWords, int errorCorrectionCodeWords, int& outCols, int& outRows)
 {
 	float ratio = 0.0f;
 	bool haveDimension = false;
 
 	for (int cols = minCols; cols <= maxCols; cols++) {
+		if (cols > MAX_COLUMNS_IN_BARCODE)
+			break;
 
 		int rows = CalculateNumberOfRows(sourceCodeWords, errorCorrectionCodeWords, cols);
 
@@ -468,9 +474,9 @@ static void DetermineDimensions(int minCols, int maxCols, int minRows, int maxRo
 			break;
 		}
 
-		if (rows > maxRows) {
+		if (rows > maxRows || rows > MAX_ROWS_IN_BARCODE ||
+			static_cast<int64_t>(cols) * rows > MAX_CODEWORDS_IN_BARCODE)
 			continue;
-		}
 
 		float newRatio = ((17 * cols + 69) / rows) * MODULE_RATIO;
 
@@ -488,7 +494,8 @@ static void DetermineDimensions(int minCols, int maxCols, int minRows, int maxRo
 	// Handle case when min values were larger than necessary
 	if (!haveDimension) {
 		int rows = CalculateNumberOfRows(sourceCodeWords, errorCorrectionCodeWords, minCols);
-		if (rows < minRows) {
+		if (rows < minRows && minCols <= MAX_COLUMNS_IN_BARCODE && minRows <= MAX_ROWS_IN_BARCODE &&
+			static_cast<int64_t>(minCols) * minRows <= MAX_CODEWORDS_IN_BARCODE) {
 			outCols = minCols;
 			outRows = minRows;
 		}
@@ -517,15 +524,15 @@ Encoder::generateBarcodeLogic(const std::wstring& msg, int errorCorrectionLevel)
 	
 	int sourceCodeWords = Size(highLevel);
 
+	if (static_cast<int64_t>(sourceCodeWords) + errorCorrectionCodeWords + 1 > MAX_CODEWORDS_IN_BARCODE)
+		throw std::invalid_argument("Encoded message contains too many codewords, message too big");
+
 	int cols, rows;
 	DetermineDimensions(_minCols, _maxCols, _minRows, _maxRows, sourceCodeWords, errorCorrectionCodeWords, cols, rows);
 
 	int pad = GetNumberOfPadCodewords(sourceCodeWords, errorCorrectionCodeWords, cols, rows);
 
 	//2. step: construct data codewords
-	if (sourceCodeWords + errorCorrectionCodeWords + 1 > 929) { // +1 for symbol length CW
-		throw std::invalid_argument("Encoded message contains to many codewords, message too big");
-	}
 	int n = sourceCodeWords + pad + 1;
 	std::vector<int> dataCodewords;
 	dataCodewords.reserve(n);

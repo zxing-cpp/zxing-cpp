@@ -41,6 +41,8 @@ TEST(PDF417HighLevelEncoderTest, EncodeNumeric)
 {
 	auto encoded = HighLevelEncoder::EncodeHighLevel(L"1234", Compaction::NUMERIC, CharacterSet::UTF8);
 	EXPECT_EQ(encoded, std::vector<int>({ 0x39f, 0x1a, 0x386, '\f', 0x1b2 }));
+	EXPECT_THROW(HighLevelEncoder::EncodeHighLevel(L"123A", Compaction::NUMERIC, CharacterSet::UTF8), std::invalid_argument);
+	EXPECT_THROW(HighLevelEncoder::EncodeHighLevel(L"١٢٣", Compaction::NUMERIC, CharacterSet::UTF8), std::invalid_argument);
 }
 
 TEST(PDF417HighLevelEncoderTest, EncodeByte)
