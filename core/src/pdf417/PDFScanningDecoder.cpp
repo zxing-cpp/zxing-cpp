@@ -93,34 +93,25 @@ static bool CheckCodewordSkew(int codewordSize, int minCodewordWidth, int maxCod
 }
 
 
-static ModuleBitCountType GetBitCountForCodeword(int codeword)
-{
-	ModuleBitCountType result;
-	result.fill(0);
-	int previousValue = 0;
-	int i = Size(result) - 1;
-	while (true) {
-		if ((codeword & 0x1) != previousValue) {
-			previousValue = codeword & 0x1;
-			i--;
-			if (i < 0) {
-				break;
-			}
-		}
-		result[i]++;
-		codeword >>= 1;
-	}
-	return result;
-}
-
-static int GetCodewordBucketNumber(const ModuleBitCountType& moduleBitCount)
-{
-	return (moduleBitCount[0] - moduleBitCount[2] + moduleBitCount[4] - moduleBitCount[6] + 9) % 9;
-}
-
+// Compute the bucket directly from the codeword's alternating bar/space runs.
+// Even run indices contribute with alternating signs, avoiding an int[8] temporary.
 static int GetCodewordBucketNumber(int codeword)
 {
-	return GetCodewordBucketNumber(GetBitCountForCodeword(codeword));
+	int sum = 9;
+	int previousValue = 0;
+	int i = 7;
+	while (true) {
+		int bit = codeword & 0x1;
+		if (bit != previousValue) {
+			previousValue = bit;
+			if (--i < 0)
+				break;
+		}
+		if ((i & 1) == 0)
+			sum += (i & 2) == 0 ? 1 : -1;
+		codeword >>= 1;
+	}
+	return sum % 9;
 }
 
 static Nullable<Codeword> DetectCodeword(const BitMatrix& image, int minColumn, int maxColumn, bool leftToRight, int startColumn, int imageRow, int minCodewordWidth, int maxCodewordWidth)
