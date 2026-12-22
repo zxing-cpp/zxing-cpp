@@ -238,18 +238,24 @@ krossCompile {
 //            mingwX64.konan()
 
             if (hostOs == "Mac OS X") {
-                iosX64.xcode()
-                iosArm64.xcode()
-                iosSimulatorArm64.xcode()
-                macosX64.xcode()
-                macosArm64.xcode()
-                watchosX64.xcode()
-                watchosArm32.xcode()
-                watchosArm64.xcode()
-                watchosSimulatorArm64.xcode()
-                tvosX64.xcode()
-                tvosArm64.xcode()
-                tvosSimulatorArm64.xcode()
+                // Without an explicit deployment target, the objects require the OS version of the build SDK.
+                // The values are the default minimum versions of Kotlin/Native 2.4, see `minVersion.*` in
+                // https://github.com/JetBrains/kotlin/blob/v2.4.0/kotlin-native/konan/konan.properties
+                fun deploymentTarget(version: String) =
+                    CustomCMakeCacheEntries(mapOf("CMAKE_OSX_DEPLOYMENT_TARGET" to version)).asCMakeParams
+
+                iosX64.xcode { cmake { configParams += deploymentTarget("15.0") } }
+                iosArm64.xcode { cmake { configParams += deploymentTarget("15.0") } }
+                iosSimulatorArm64.xcode { cmake { configParams += deploymentTarget("15.0") } }
+                macosX64.xcode { cmake { configParams += deploymentTarget("12.0") } }
+                macosArm64.xcode { cmake { configParams += deploymentTarget("12.0") } }
+                watchosX64.xcode { cmake { configParams += deploymentTarget("8.0") } }
+                watchosArm32.xcode { cmake { configParams += deploymentTarget("8.0") } }
+                watchosArm64.xcode { cmake { configParams += deploymentTarget("8.0") } }
+                watchosSimulatorArm64.xcode { cmake { configParams += deploymentTarget("8.0") } }
+                tvosX64.xcode { cmake { configParams += deploymentTarget("15.0") } }
+                tvosArm64.xcode { cmake { configParams += deploymentTarget("15.0") } }
+                tvosSimulatorArm64.xcode { cmake { configParams += deploymentTarget("15.0") } }
             }
         }
     }
