@@ -294,6 +294,7 @@ Barcodes ReadBarcodes(const ImageView& _iv, const ReaderOptions& opts)
 	int maxSymbols = opts.maxNumberOfSymbols() ? opts.maxNumberOfSymbols() : INT_MAX;
 	for (auto&& iv : pyramid.layers) {
 		auto bitmap = CreateBitmap(opts.binarizer(), iv);
+		const auto nFiner = res.size(); // layers go from fine to coarse
 #ifdef PRINT_DEBUG_
 		static int l = 0;
 		SaveAsPBM(*bitmap->getBitMatrix(), "layer-" + std::to_string(l++) + ".pnm");
@@ -314,7 +315,9 @@ Barcodes ReadBarcodes(const ImageView& _iv, const ReaderOptions& opts)
 				for (auto& r : rs) {
 					if (iv.width() != _iv.width())
 						r.d->position = Scale(r.position(), _iv.width() / iv.width());
-					if (!Contains(res, r)) {
+					if (!Contains(res, r) && std::none_of(res.begin(), res.begin() + nFiner, [&](auto&& o) {
+							return r.d->isContradictedBy(*o.d, false);
+						})) {
 						r.setReaderOptions(opts);
 						r.d->isInverted = bitmap->inverted();
 						res.push_back(std::move(r));

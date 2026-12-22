@@ -245,6 +245,36 @@ bool BarcodeData::operator==(const BarcodeData& o) const
 	return std::min(dTop, dBot) < slLength / 2 && std::abs(slLength - mlLength) < slLength / 5;
 }
 
+bool BarcodeData::isContradictedBy(const BarcodeData& o, bool sameLayer) const
+{
+	if (!(format & BarcodeFormat::AllLinear) || !o.isValid() || Symbology(format) != Symbology(o.format) || lineCount > o.lineCount
+		|| content.bytes == o.content.bytes)
+		return false;
+
+	auto dir = normalized(o.position.topRight() - o.position.topLeft());
+	if (std::abs(dot(dir, normalized(position.topRight() - position.topLeft()))) < 0.98) // cos(11°), tolerates slight skew
+		return false;
+
+	auto extent = [](const Position& q, PointF d) {
+		return std::minmax({dot(PointF(q[0]), d), dot(PointF(q[1]), d), dot(PointF(q[2]), d), dot(PointF(q[3]), d)});
+	};
+	PointF normal(-dir.y, dir.x);
+	auto [minAlong, maxAlong] = extent(position, dir);
+	auto [minAlongO, maxAlongO] = extent(o.position, dir);
+	auto [minAcross, maxAcross] = extent(position, normal);
+	auto [minAcrossO, maxAcrossO] = extent(o.position, normal);
+
+	auto length = std::max(maxAlong - minAlong, maxAlongO - minAlongO);
+	auto overlap = std::min(maxAlong, maxAlongO) - std::max(minAlong, minAlongO);
+	auto gap = std::max(minAcross, minAcrossO) - std::min(maxAcross, maxAcrossO);
+	// Known misreads are slivers of about 3% and 5% of the correct symbol's thickness, so 25% leaves ample margin.
+	bool isSliver = maxAcross - minAcross < 0.25 * (maxAcrossO - minAcrossO);
+
+	// 80%: readings of one symbol span nearly the same range (about 99% in known cases), neighbors side by side don't.
+	// 15%: known misreads are up to 9.3% of the length away. 7%: stricter guess for non-slivers, not backed by a sample.
+	return (isSliver || !sameLayer) && overlap > 0.8 * length && gap < (isSliver ? 0.15 : 0.07) * length;
+}
+
 Barcode MergeStructuredAppendSequence(const Barcodes& barcodes)
 {
 	if (barcodes.empty())
