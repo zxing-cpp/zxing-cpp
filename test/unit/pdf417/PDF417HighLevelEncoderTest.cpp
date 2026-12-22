@@ -6,6 +6,7 @@
 
 #include "CharacterSet.h"
 #include "pdf417/PDFCompaction.h"
+#include "pdf417/PDFEncoder.h"
 #include "pdf417/PDFHighLevelEncoder.h"
 
 #include "gtest/gtest.h"
@@ -35,6 +36,23 @@ TEST(PDF417HighLevelEncoderTest, EncodeText)
 {
 	auto encoded = HighLevelEncoder::EncodeHighLevel(L"ABCD", Compaction::TEXT, CharacterSet::UTF8);
 	EXPECT_EQ(encoded, std::vector<int>({ 0x39f, 0x1a, 1, '?' }));
+
+	EXPECT_NO_THROW(HighLevelEncoder::EncodeHighLevel(L"\t\n\r ~", Compaction::TEXT, CharacterSet::UTF8));
+	for (const wchar_t& bad : { L'\0', L'\a', wchar_t(127) })
+		EXPECT_THROW(HighLevelEncoder::EncodeHighLevel(std::wstring(1, bad), Compaction::TEXT, CharacterSet::UTF8), std::invalid_argument);
+}
+
+TEST(PDF417HighLevelEncoderTest, MinimumRows)
+{
+	for (Compaction compaction : { Compaction::AUTO, Compaction::TEXT }) {
+		Encoder encoder;
+		encoder.setCompaction(compaction);
+		for (const std::wstring& payload : { L"A", L"AB", L"1" }) {
+			std::vector<std::vector<bool>> matrix;
+			encoder.generateBarcodeLogic(payload, 0).getScaledMatrix(1, 1, matrix);
+			EXPECT_GE(matrix.size(), 3);
+		}
+	}
 }
 
 TEST(PDF417HighLevelEncoderTest, EncodeNumeric)

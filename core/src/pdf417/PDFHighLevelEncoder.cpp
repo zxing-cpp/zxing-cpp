@@ -513,6 +513,10 @@ HighLevelEncoder::EncodeHighLevel(const std::wstring& msg, Compaction compaction
 
 	// User selected encoding mode
 	if (compaction == Compaction::TEXT) {
+		for (int i = 0; i < len; ++i) {
+			if (!IsText(msg[i]))
+				throw std::invalid_argument("Non-encodable character detected for Compaction::TEXT");
+		}
 		EncodeText(msg, p, len, textSubMode, highLevel);
 
 	}

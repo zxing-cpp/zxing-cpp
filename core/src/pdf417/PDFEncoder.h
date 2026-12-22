@@ -174,7 +174,7 @@ private:
 	CharacterSet _encoding = CharacterSet::ISO8859_1;
 	int _minCols = 2;
 	int _maxCols = 30;
-	int _minRows = 2;
+	int _minRows = 3;
 	int _maxRows = 30;
 };
 
