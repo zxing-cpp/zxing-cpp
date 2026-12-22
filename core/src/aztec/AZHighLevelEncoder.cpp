@@ -90,7 +90,7 @@ static const std::array<std::array<int8_t, 256>, 5>& InitCharMap()
 	for (int i = 0; i < Size(mixedTable); i++) {
 		charmap[MODE_MIXED][mixedTable[i]] = i;
 	}
-	constexpr std::array punctTable = {'\0', '\r', '\0', '\0', '\0', '\0', '!', '\'', '#', '$', '%', '&', '\'', '(', ')', '*',
+	constexpr std::array punctTable = {'\0', '\r', '\0', '\0', '\0', '\0', '!', '"', '#', '$', '%', '&', '\'', '(', ')', '*',
 									   '+',  ',',  '-',  '.',  '/',  ':',  ';', '<',  '=', '>', '?', '[', ']',  '{', '}'};
 	for (int i = 0; i < Size(punctTable); i++) {
 		if (punctTable[i] > 0) {
