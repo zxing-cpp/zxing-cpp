@@ -68,7 +68,7 @@ dependencies {
 
 val publishSnapshot = project.findProperty("publishSnapshot") as? String
 group = "io.github.zxing-cpp"
-version = if (publishSnapshot == "true") "3.2.3-SNAPSHOT" else "3.2.2"
+version = if (publishSnapshot == "true") "3.2.4-SNAPSHOT" else "3.2.3"
 
 val javadocJar = tasks.register<Jar>("javadocJar") {
     description = "Assembles a jar archive containing the javadoc."

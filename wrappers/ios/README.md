@@ -10,7 +10,7 @@
    ```text
    https://github.com/zxing-cpp/zxing-cpp.git
    ```
-3. Set the **Dependency Rule** to **Up to Next Major Version** starting from `3.2.2`.
+3. Set the **Dependency Rule** to **Up to Next Major Version** starting from `3.2.3`.
 4. Click **Add Package** and link `ZXingCpp` to your target.
 
 #### Using `Package.swift`
@@ -18,7 +18,7 @@ Add `zxing-cpp` to the `dependencies` array in your `Package.swift` file:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/zxing-cpp/zxing-cpp.git", from: "3.2.2")
+    .package(url: "https://github.com/zxing-cpp/zxing-cpp.git", from: "3.2.3")
 ]
 ```
 
@@ -37,7 +37,7 @@ targets: [
 
 ### CocoaPods
 
-> **Note:** The public CocoaPods Trunk became permanently read-only in December 2026, so versions starting from `3.2.2` are installed directly from Git rather than the central Trunk repository.
+> **Note:** The public CocoaPods Trunk became permanently read-only in December 2026, so versions starting from `3.2.3` are installed directly from Git rather than the central Trunk repository.
 
 Add the following to your `Podfile`:
 
@@ -45,7 +45,7 @@ Add the following to your `Podfile`:
 target 'YourTargetName' do
   use_frameworks!
 
-  pod 'zxing-cpp', :git => 'https://github.com/zxing-cpp/zxing-cpp.git', :tag => 'v3.2.2'
+  pod 'zxing-cpp', :git => 'https://github.com/zxing-cpp/zxing-cpp.git', :tag => 'v3.2.3'
 end
 ```
 
