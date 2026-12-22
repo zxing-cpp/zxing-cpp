@@ -647,6 +647,30 @@ namespace X12Encoder {
 
 namespace EdifactEncoder {
 
+	static int GetRemainingAsciiCodewordCount(EncoderContext& context)
+	{
+		const auto& message = context.message();
+		int end = context.currentPos() + context.remainingCharacters();
+		int codewords = 0;
+		int i = context.currentPos();
+		while (i < end && codewords <= 2) {
+			int c = message[i] & 0xff;
+			if (i + 1 < end && IsDigit(c) && IsDigit(message[i + 1] & 0xff)) {
+				codewords++;
+				i += 2;
+			}
+			else if (IsExtendedASCII(c)) {
+				codewords += 2;
+				i++;
+			}
+			else {
+				codewords++;
+				i++;
+			}
+		}
+		return codewords;
+	}
+
 	static void EncodeChar(int c, std::string& sb)
 	{
 		if (c >= ' ' && c <= '?') {
@@ -705,11 +729,11 @@ namespace EdifactEncoder {
 				int codewordCount = context.codewordCount();
 				auto symbolInfo = context.updateSymbolInfo(codewordCount);
 				int available = symbolInfo->dataCapacity() - codewordCount;
-				int remaining = context.remainingCharacters();
+				int remainingCodewords = GetRemainingAsciiCodewordCount(context);
 				// The following two lines are a hack inspired by the 'fix' from https://sourceforge.net/p/barcode4j/svn/221/
-				if (remaining > available)
-					available = context.updateSymbolInfo(codewordCount+1)->dataCapacity() - codewordCount;
-				if (remaining <= available && available <= 2) {
+				if (remainingCodewords > available)
+					available = context.updateSymbolInfo(codewordCount + remainingCodewords)->dataCapacity() - codewordCount;
+				if (remainingCodewords <= available && available <= 2) {
 					return; //No unlatch
 				}
 			}
