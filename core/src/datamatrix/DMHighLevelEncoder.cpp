@@ -125,7 +125,7 @@ static int FindMinimums(const std::array<int, 6>& intCharCounts, int min, std::a
 	return min;
 }
 
-static int LookAheadTest(const std::string& msg, size_t startpos, int currentMode)
+static int LookAheadTestIntern(const std::string& msg, size_t startpos, int currentMode)
 {
 	if (startpos >= msg.length()) {
 		return currentMode;
@@ -289,6 +289,26 @@ static int LookAheadTest(const std::string& msg, size_t startpos, int currentMod
 			}
 		}
 	}
+}
+
+static int LookAheadTest(const std::string& msg, size_t startpos, int currentMode)
+{
+	int newMode = LookAheadTestIntern(msg, startpos, currentMode);
+	if (newMode == X12_ENCODATION) {
+		for (size_t i = startpos; i < std::min(startpos + 3, msg.length()); ++i) {
+			if (!IsNativeX12(static_cast<uint8_t>(msg[i]))) {
+				return ASCII_ENCODATION;
+			}
+		}
+	}
+	else if (newMode == EDIFACT_ENCODATION) {
+		for (size_t i = startpos; i < std::min(startpos + 4, msg.length()); ++i) {
+			if (!IsNativeEDIFACT(static_cast<uint8_t>(msg[i]))) {
+				return ASCII_ENCODATION;
+			}
+		}
+	}
+	return newMode;
 }
 
 static std::string ToHexString(int c)
