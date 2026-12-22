@@ -93,6 +93,30 @@ TEST(DMEncodeDecodeTest, EncodeDecodeRectangle)
 			TestEncodeDecode(data.substr(0, len), DataMatrix::SymbolShape::RECTANGLE);
 }
 
+TEST(DMEncodeDecodeTest, C40EndOfDataRoundTrip)
+{
+	std::wstring payloads[] = {
+		L"A",
+		L"\u00E1",
+		L"AA!",
+		L"A\u00C1",
+		L"AA\u00C1",
+		L"AAAAAAA\u00C1",
+		L"AAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAA!",
+		L"AAAAAAAAa",
+		L"AAAAAAAA\x01",
+	};
+
+	for (const auto& data : payloads)
+		for (auto shape : {DataMatrix::SymbolShape::NONE, DataMatrix::SymbolShape::SQUARE, DataMatrix::SymbolShape::RECTANGLE})
+			TestEncodeDecode(data, shape);
+}
+
 TEST(DMEncodeDecodeTest, EDIFACTWithEOD)
 {
 	using namespace DataMatrix;

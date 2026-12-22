@@ -436,6 +436,11 @@ namespace C40Encoder {
 	*/
 	static void HandleEOD(EncoderContext& context, std::string& buffer)
 	{
+		if (buffer.empty()) {
+			context.setNewEncoding(ASCII_ENCODATION);
+			return;
+		}
+
 		int unwritten = (Size(buffer) / 3) * 2;
 		int rest = Size(buffer) % 3;
 
@@ -494,9 +499,17 @@ namespace C40Encoder {
 				std::string removed;
 				if ((buffer.length() % 3) == 2 && available != 2) {
 					lastCharSize = BacktrackOneCharacter(context, buffer, removed, lastCharSize, encodeChar);
+					unwritten = narrow_cast<int>(buffer.length() / 3) * 2;
+					curCodewordCount = context.codewordCount() + unwritten;
+					symbolInfo = context.updateSymbolInfo(curCodewordCount);
+					available = symbolInfo->dataCapacity() - curCodewordCount;
 				}
-				while ((buffer.length() % 3) == 1 && ((lastCharSize <= 3 && available != 1) || lastCharSize > 3)) {
+				while ((buffer.length() % 3) == 1 && (lastCharSize > 1 || available != 1)) {
 					lastCharSize = BacktrackOneCharacter(context, buffer, removed, lastCharSize, encodeChar);
+					unwritten = narrow_cast<int>(buffer.length() / 3) * 2;
+					curCodewordCount = context.codewordCount() + unwritten;
+					symbolInfo = context.updateSymbolInfo(curCodewordCount);
+					available = symbolInfo->dataCapacity() - curCodewordCount;
 				}
 				break;
 			}
