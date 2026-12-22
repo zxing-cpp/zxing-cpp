@@ -238,7 +238,8 @@ out:
 	std::erase_if(res, [](auto&& r) { return r.format == BarcodeFormat::None; });
 
 #ifdef PRINT_DEBUG
-	SaveAsPBM(dbg, rotate ? "od-log-r.pnm" : "od-log.pnm");
+	static int i = 0;
+	SaveAsPBM(dbg, (rotate ? "od-log-r" : "od-log") + std::to_string(i++) + ".pnm");
 #endif
 
 	return res;
