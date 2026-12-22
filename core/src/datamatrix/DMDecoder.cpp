@@ -140,6 +140,8 @@ std::optional<std::array<int, 3>> DecodeNextTriple(BitSource& bits)
 		return {};
 
 	int fullBitValue = (firstByte << 8) + bits.readBits(8) - 1;
+	if (fullBitValue < 0 || fullBitValue >= 64000)
+		throw FormatError("Invalid triple in C40, Text or X12 segment");
 	int a = fullBitValue / 1600;
 	fullBitValue -= a * 1600;
 	int b = fullBitValue / 40;
@@ -174,7 +176,11 @@ static void DecodeC40OrTextSegment(BitSource& bits, Content& result, Mode mode)
 				else
 					throw FormatError("Invalid value in C40 or Text segment");
 				break;
-			case 1: result.push_back(upperShift(cValue)); break;
+			case 1:
+				if (cValue >= 32)
+					throw FormatError("Invalid value in C40 or Text segment");
+				result.push_back(upperShift(cValue));
+				break;
 			case 2:
 				if (cValue < Size(SHIFT_SET_CHARS))
 					result.push_back(upperShift(SHIFT_SET_CHARS[cValue]));
@@ -184,8 +190,11 @@ static void DecodeC40OrTextSegment(BitSource& bits, Content& result, Mode mode)
 					throw FormatError("Invalid value in C40 or Text segment");
 				break;
 			case 3:
-				if (mode == Mode::C40)
+				if (mode == Mode::C40) {
+					if (cValue >= 32)
+						throw FormatError("Invalid value in C40 or Text segment");
 					result.push_back(upperShift(cValue + 96));
+				}
 				else if (cValue < Size(TEXT_SHIFT3_SET_CHARS))
 					result.push_back(upperShift(TEXT_SHIFT3_SET_CHARS[cValue]));
 				else
