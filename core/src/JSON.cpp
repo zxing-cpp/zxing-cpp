@@ -110,7 +110,7 @@ std::string JsonUnEscapeStr(std::string_view str)
 		char c = str[i];
 		if (c == '\\') {
 			if (++i >= str.size())
-				throw std::runtime_error("Invalid escape sequence");
+				throw std::invalid_argument("Invalid escape sequence");
 
 			char esc = str[i];
 			switch (esc) {
@@ -124,7 +124,7 @@ std::string JsonUnEscapeStr(std::string_view str)
 			case 't': res += '\t'; break;
 			case 'u': {
 				if (i + 4 >= str.size())
-					throw std::runtime_error("Incomplete \\u escape");
+					throw std::invalid_argument("Incomplete \\u escape");
 
 				uint32_t code = 0;
 				auto first = str.data() + i + 1;
@@ -132,16 +132,16 @@ std::string JsonUnEscapeStr(std::string_view str)
 
 				auto [ptr, ec] = std::from_chars(first, last, code, 16);
 				if (ec != std::errc() || ptr != last)
-					throw std::runtime_error("Failed to parse hex code");
+					throw std::invalid_argument("Failed to parse hex code");
 
 				if (code > 0x1F)
-					throw std::runtime_error("Unexpected code point in \\u escape");
+					throw std::invalid_argument("Unexpected code point in \\u escape");
 
 				res += static_cast<char>(code);
 				i += 4;
 				break;
 			}
-			default: throw std::runtime_error("Unknown escape sequence");
+			default: throw std::invalid_argument("Unknown escape sequence");
 			}
 		} else {
 			res += c;

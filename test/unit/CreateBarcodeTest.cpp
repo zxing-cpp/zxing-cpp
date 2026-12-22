@@ -410,7 +410,14 @@ TEST(CreateBarcodeTest, CreatorOptions)
 	bc = CreateBarcodeFromText("12345", {QRCode, "version=5"});
 	EXPECT_EQ(bc.symbol().height(), 37);
 
-	EXPECT_THROW(CreateBarcodeFromText("12345", {QRCode, "dataMask=invalid"}), std::invalid_argument);
+	for (auto opt : {"dataMask=invalid", "dataMask=8", "dataMask=2147483647", "ecLevel=-2147483648", "ecLevel=-2147483648%",
+					 "ecLevel=\\x", "eci=\\x", "eci=99999999999"})
+		EXPECT_THROW(CreateBarcodeFromText("12345", {QRCode, opt}), std::invalid_argument) << opt;
+	for (auto opt : {"dataMask=-1", "dataMask=7", "ecLevel=-1", "ecLevel=30%", "eci=26"})
+		EXPECT_NO_THROW(CreateBarcodeFromText("12345", {QRCode, opt})) << opt;
+	EXPECT_NO_THROW(CreateBarcodeFromText("12345", {QRCodeModel2, "dataMask=7"}));
+	EXPECT_NO_THROW(CreateBarcodeFromText("12345", {MicroQRCode, "dataMask=3"}));
+	EXPECT_THROW(CreateBarcodeFromText("12345", {MicroQRCode, "dataMask=4"}), std::invalid_argument);
 #endif // ZXING_ENABLE_QRCODE
 
 #if defined(ZXING_READERS) && ZXING_ENABLE_QRCODE
@@ -433,6 +440,23 @@ TEST(CreateBarcodeTest, CreatorOptionsAfterFailedCreation)
 
 	EXPECT_EQ(created.format(), Code128);
 	EXPECT_EQ(decoded.format(), Code128);
+}
+#endif
+
+#if defined(ZXING_USE_ZINT) && ZXING_ENABLE_QRCODE
+TEST(CreateBarcodeTest, SameCreatorOptionsAfterFailedCreation)
+{
+	CreatorOptions unsupported(QRCodeModel1);
+	EXPECT_THROW(CreateBarcodeFromText("12345", unsupported), std::invalid_argument);
+	EXPECT_THROW(CreateBarcodeFromText("12345", unsupported), std::invalid_argument);
+
+	CreatorOptions invalid(QRCode, "dataMask=invalid");
+	EXPECT_THROW(CreateBarcodeFromText("12345", invalid), std::invalid_argument);
+	EXPECT_THROW(CreateBarcodeFromText("12345", invalid), std::invalid_argument);
+
+	CreatorOptions opts(QRCode);
+	EXPECT_THROW(CreateBarcodeFromBytes(std::string(9000, 'A'), opts), std::invalid_argument); // too much data
+	EXPECT_FALSE(CreateBarcodeFromText("12345", opts).hasECI());
 }
 #endif
 

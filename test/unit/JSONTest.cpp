@@ -93,4 +93,7 @@ TEST(JSONTest, Escaping)
 		auto str = std::string(1, static_cast<char>(c));
 		EXPECT_EQ(str, JsonUnEscapeStr(JsonEscapeStr(str)));
 	}
+
+	for (auto str : {"\\", "\\x", "\\u12", "\\u00zz", "\\u0041"})
+		EXPECT_THROW(JsonUnEscapeStr(str), std::invalid_argument) << str;
 }
