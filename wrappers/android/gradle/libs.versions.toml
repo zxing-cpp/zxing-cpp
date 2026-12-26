@@ -9,7 +9,7 @@ androidx-core = "1.19.0"
 androidx-constraintLayout = "2.2.2"
 android-material = "1.14.0"
 kotlin = "2.4.20"
-zxing-core = "3.5.4"
+zxing-core = "3.6.0"
 
 [libraries]
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
