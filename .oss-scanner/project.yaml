@@ -1,0 +1,5 @@
+repo: https://github.com/zxing-cpp/zxing-cpp.git#master
+primary_contact: zxingcpp@gmail.com
+homepage: https://github.com/zxing-cpp/zxing-cpp
+dockerfile: .oss-scanner/Dockerfile
+threat_model: .oss-scanner/threat_model.md
