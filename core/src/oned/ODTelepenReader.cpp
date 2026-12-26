@@ -57,22 +57,17 @@ BarcodeData TelepenReader::decodePattern(int rowNumber, PatternView& next, std::
 	// Note: In the real-world there are symbols with START 1 + STOP 1 patterns that may contain "Compressed Numeric (+ Full ASCII)"
 	// data, see guess-work below.
 
-#if 0 // use fast 1:1:1:1 start pattern plausibility check, then E2E check for the whole start pattern
-	next = FindLeftGuard<12>(next, 2 * 12 + minCharCount * minCharLength, [=](const PatternView& view, int spaceInPixel) {
-		// find min/max of 4 consecutive bars/spaces and make sure they are close together
-		auto mB = view[0], mS = view[1], MB = view[2], MS = view[3];
-		if (mB > MB)
-			std::swap(mB, MB);
-		if (mS > MS)
-			std::swap(mS, MS);
-		return MB <= mB * 4 / 3 + 1 && MS <= mS * 4 / 3 + 1 && MB < 2 * mS + 1 && MS < 2 * mB + 1
-			   && IsPattern<true>(view, startPattern, spaceInPixel, minQuietZone);
+#if 1 // use fast 1:1:1:1 start pattern plausibility check, then E2E check for the whole start pattern
+	next = FindLeftGuard<12>(next, 2 * 12 + minCharCount * minCharLength, [](const PatternView& view, int spaceInPixel) {
+		return spaceInPixel >= view.subView(0, 6).sum() && Is4x1E2E(view, spaceInPixel);
 	});
+	if (!next.isValid() || !IsPattern<true>(next, prefixPattern, next.spaceInFront(), minQuietZone))
+		return {};
 #else
 	next = FindLeftGuard<true>(next, 2 * 12 + minCharCount * minCharLength, prefixPattern, minQuietZone);
-#endif
 	if (!next.isValid())
 		return {};
+#endif
 
 	int startChar = 1;
 	for (; startChar < 4; ++startChar)

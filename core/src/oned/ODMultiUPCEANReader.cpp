@@ -35,7 +35,7 @@ static const int FIRST_DIGIT_ENCODINGS[] = {0x00, 0x0B, 0x0D, 0x0E, 0x13, 0x19, 
 // QZ L:   11   |   7   |   9   |   9   |     7-12   |     9-12
 // QZ R:    7   |   7   |   9   |   7   |        5   |        5
 
-constexpr float QUIET_ZONE_LEFT = 6;
+// constexpr float QUIET_ZONE_LEFT = 6;
 constexpr float QUIET_ZONE_RIGHT_EAN = 3; // used to be 6, see #526 and #558
 constexpr float QUIET_ZONE_RIGHT_UPC = 6;
 constexpr float QUIET_ZONE_ADDON = 3;
@@ -104,6 +104,22 @@ static bool DecodeDigit(const PatternView& view, std::string& txt, int* lgPatter
 	return d != I;
 #endif
 }
+
+static ZX_FORCE_INLINE bool Is3x1E2E(const PatternView& view, int /* spaceInPixel */)
+{
+#if 1
+	auto mB = view[0], s = view[1], MB = view[2];
+	if (mB > MB)
+		std::swap(mB, MB);
+	return MB <= mB * 3 / 2 + 2                   // limit min/max diff
+		   && MB <= 2 * s + 2 && s <= 2 * mB + 2; // limit bar/space diff
+#else
+	auto v01 = view[0] + view[1], v12 = view[1] + view[2];
+	auto [m, M] = std::minmax(v01, v12);
+	return 3 * M - 3 <= 4 * m;
+#endif
+}
+
 
 static bool DecodeDigits(int digitCount, PatternView& next, std::string& txt, int* lgPattern = nullptr)
 {
@@ -270,7 +286,14 @@ BarcodeData MultiUPCEANReader::decodePattern(int rowNumber, PatternView& next, s
 {
 	const int minSize = 3 + 6*4 + 6; // UPC-E
 
+#if 0
 	next = FindLeftGuard(next, minSize, END_PATTERN, QUIET_ZONE_LEFT);
+#else
+	next = FindLeftGuard<3>(next, minSize, [](const PatternView& window, int spaceInPixel) {
+		// see QUIET_ZONE_LEFT above
+		return spaceInPixel >= 2 * window.sum(3) && Is3x1E2E(window, spaceInPixel);
+	});
+#endif
 	if (!next.isValid())
 		return {};
 

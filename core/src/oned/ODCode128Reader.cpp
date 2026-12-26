@@ -151,8 +151,6 @@ public:
 	bool readerInit() const { return _readerInit; }
 };
 
-// all 3 start patterns share the same 2-1-1 prefix
-constexpr auto START_PATTERN_PREFIX = FixedPattern<3, 4>{2, 1, 1};
 constexpr float QUIET_ZONE = 5;	// quiet zone spec is 10 modules, real world examples ignore that, see #138
 
 BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::unique_ptr<DecodingState>&) const
@@ -166,7 +164,22 @@ BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::
 		return code;
 	};
 
-	next = FindLeftGuard(next, minCharCount * CHAR_LEN, START_PATTERN_PREFIX, QUIET_ZONE);
+	next = FindLeftGuard<6>(next, minCharCount * CHAR_LEN, [](const PatternView& view, int spaceInPixel) -> bool {
+		auto a = view[0], b = view[1], c = view[2], d = view[3];
+		auto ab = a + b, bc = b + c, cd = c + d;
+
+		if (spaceInPixel < 5 * b)
+		// if (spaceInPixel < 2 * bc)
+			return false;
+
+		// look for [2,1,1,X] where X is 2 or 4 in an E2E manner
+		if (!((ab > bc) & (ab < 2 * bc) & (cd > bc) & (cd < 3 * bc)))
+			return false;
+
+		// check plausibility of the last two bars/spaces in the pattern
+		auto de = d + view[4], ef = view[4] + view[5];
+		return ((de > bc) & (de < 3 * bc) & (ef > bc) & (ef < 3 * bc));
+	});
 	if (!next.isValid())
 		return {};
 
@@ -175,6 +188,7 @@ BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::
 	if (!(CODE_START_A <= startCode && startCode <= CODE_START_C))
 		return {};
 
+	SlidingWidth widthIsOk(next.sum());
 	int xStart = next.pixelsInFront();
 	ByteArray rawCodes;
 	rawCodes.reserve(20);
@@ -182,6 +196,10 @@ BarcodeData Code128Reader::decodePattern(int rowNumber, PatternView& next, std::
 
 	while (true) {
 		if (!next.skipSymbol())
+			return {};
+
+		// plausibility check for character width (performance)
+		if (!widthIsOk(next.sum()))
 			return {};
 
 		// Decode another code from image

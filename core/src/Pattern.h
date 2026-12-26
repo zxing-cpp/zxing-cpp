@@ -200,7 +200,7 @@ template <int N, int SUM>
 using FixedSparsePattern = FixedPattern<N, SUM, true>;
 
 template <bool E2E = false, int LEN, int SUM>
-double IsPattern(const PatternView& view, const FixedPattern<LEN, SUM, false>& pattern, int spaceInPixel = 0,
+ZX_FORCE_INLINE double IsPattern(const PatternView& view, const FixedPattern<LEN, SUM, false>& pattern, int spaceInPixel = 0,
 				double minQuietZone = 0, double moduleSizeRef = 0)
 {
 	if constexpr (E2E) {
@@ -275,6 +275,23 @@ double IsPattern(const PatternView& view, const FixedPattern<N, SUM, true>& patt
 	return moduleSize;
 }
 
+static ZX_FORCE_INLINE bool Is4x1E2E(const PatternView& view, int /* spaceInPixel */)
+{
+#if 1
+	auto mB = view[0], mS = view[1], MB = view[2], MS = view[3];
+	if (mB > MB)
+		std::swap(mB, MB);
+	if (mS > MS)
+		std::swap(mS, MS);
+	return MB <= mB * 3 / 2 + 1 && MS <= mS * 3 / 2 + 1 // limit min/max diff
+		   && MB <= 2 * mS + 1 && MS <= 2 * mB + 1;     // limit bar/space diff
+#else
+	auto v01 = view[0] + view[1], v12 = view[1] + view[2], v23 = view[2] + view[3];
+	auto [m, M] = std::minmax({v01, v12, v23});
+	return 3 * M - 3 <= 4 * m;
+#endif
+}
+
 template <bool E2E = false, int N, int SUM, bool IS_SPARSE>
 bool IsRightGuard(const PatternView& view, const FixedPattern<N, SUM, IS_SPARSE>& pattern, double minQuietZone,
 				  double moduleSizeRef = 0)
@@ -292,7 +309,7 @@ PatternView FindLeftGuard(const PatternView& view, int minSize, Pred isGuard)
 		return {};
 
 	auto window = view.subView(0, LEN);
-	if (window.isAtFirstBar() && isGuard(window, std::numeric_limits<int>::max()))
+	if (window.isAtFirstBar() && isGuard(window, std::numeric_limits<PatternView::value_type>::max()))
 		return window;
 	for (auto end = view.end() - minSize; window.data() < end; window.skipPair())
 		if (isGuard(window, window[-1]))
@@ -417,6 +434,20 @@ constexpr std::array<int, LEN> NormalizedPattern(const PatternView& view)
 #endif
 	return is;
 }
+
+class SlidingWidth
+{
+	int _width;
+public:
+	SlidingWidth(int width) : _width(width) {}
+	bool operator()(int width) {
+		if (4 * width < 3 * _width + 4 || 4 * width > 5 * _width - 4)
+			return false;
+		_width = width;
+		return true;
+	}
+	int width() const { return _width; }
+};
 
 static inline uint64_t pack64(const uint8_t* p) noexcept
 {

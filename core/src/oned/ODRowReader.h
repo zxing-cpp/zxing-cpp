@@ -145,11 +145,12 @@ public:
 	 * @param view containing one character
 	 * @return threshold value for bars and spaces
 	 */
-	static BarAndSpaceI NarrowWideThreshold(const PatternView& view)
+	template<int LEN = 0>
+	static ZX_FORCE_INLINE BarAndSpaceI NarrowWideThreshold(const PatternView& view)
 	{
 		BarAndSpaceI m = {view[0], view[1]};
 		BarAndSpaceI M = m;
-		for (int i = 2; i < view.size(); ++i)
+		for (int i = 2, size = LEN > 0 ? LEN : view.size(); i < size; ++i)
 			UpdateMinMax(m[i], M[i], view[i]);
 
 		// the max-spread check between bar/space depends on whether both have seen narrow and wide
@@ -173,14 +174,15 @@ public:
 	 * @brief ToNarrowWidePattern takes a PatternView, calculates a NarrowWideThreshold and returns int where a '0' bit
 	 * means narrow and a '1' bit means 'wide'.
 	 */
-	static int NarrowWideBitPattern(const PatternView& view)
+	template<int LEN = 0>
+	static ZX_FORCE_INLINE int NarrowWideBitPattern(const PatternView& view)
 	{
-		const auto threshold = NarrowWideThreshold(view);
+		const auto threshold = NarrowWideThreshold<LEN>(view);
 		if (!threshold.isValid())
 			return -1;
 
 		int pattern = 0;
-		for (int i = 0; i < view.size(); ++i) {
+		for (int i = 0, size = LEN > 0 ? LEN : view.size(); i < size; ++i) {
 			if (view[i] > threshold[i] * 2)
 				return -1;
 			AppendBit(pattern, view[i] > threshold[i]);
@@ -194,14 +196,14 @@ public:
 	 * @returns 0 if pattern is not found. Used to be -1 but that fails on systems where char is unsigned.
 	 */
 	template<typename INDEX, typename ALPHABET>
-	static char LookupBitPattern(int pattern, const INDEX& table, const ALPHABET& alphabet)
+	static ZX_FORCE_INLINE char LookupBitPattern(int pattern, const INDEX& table, const ALPHABET& alphabet)
 	{
 		int i = IndexOf(table, pattern);
 		return i == -1 ? 0 : alphabet[i];
 	}
 
 	template<typename INDEX, typename ALPHABET>
-	static char DecodeNarrowWidePattern(const PatternView& view, const INDEX& table, const ALPHABET& alphabet)
+	static ZX_FORCE_INLINE char DecodeNarrowWidePattern(const PatternView& view, const INDEX& table, const ALPHABET& alphabet)
 	{
 		return LookupBitPattern(NarrowWideBitPattern(view), table, alphabet);
 	}
