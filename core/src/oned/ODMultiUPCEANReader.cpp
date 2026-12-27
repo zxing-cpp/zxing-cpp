@@ -277,7 +277,8 @@ BarcodeData MultiUPCEANReader::decodePattern(int rowNumber, PatternView& next, s
 	PartialResult res;
 	auto begin = next;
 
-	if (!((((readEAN13 || readUPCA) && EAN13(res, begin)) || (readEAN8 && EAN8(res, begin)) || (readUPCE && UPCE(res, begin)))))
+	if (!((((readEAN13 || readUPCA || readISBN) && EAN13(res, begin)) || (readEAN8 && EAN8(res, begin))
+		   || (readUPCE && UPCE(res, begin)))))
 		return {};
 
 	// ISO/IEC 15420:2009 (& GS1 General Specifications 5.1.3) states that the content for "]E0" should be 13 digits,
@@ -292,7 +293,9 @@ BarcodeData MultiUPCEANReader::decodePattern(int rowNumber, PatternView& next, s
 
 	// if we explicitly excluded EAN13, don't return an EAN13 symbol
 	if (res.format == BarcodeFormat::EAN13 && !readEAN13) {
-		if (res.txt.front() == '0')
+		if (readISBN && (res.txt.starts_with("978") || res.txt.starts_with("979")))
+			res.format = BarcodeFormat::ISBN;
+		else if (readUPCA && res.txt.front() == '0')
 			res.format = BarcodeFormat::UPCA;
 		else
 			return {};
