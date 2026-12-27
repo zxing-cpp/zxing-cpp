@@ -198,6 +198,23 @@ bool Barcode::operator==(const Barcode& o) const
 	return *d == *o.d;
 }
 
+bool BarcodeData::differsInAddOn(const BarcodeData& o) const
+{
+	auto withoutAddOn = [](const BarcodeData& r) { return r.content.bytes.asView(0, r.format == BarcodeFormat::EAN8 ? 8 : 13); };
+	if (!(format & BarcodeFormat::EANUPC) || format != o.format || rotation() != o.rotation() || content.bytes == o.content.bytes
+		|| !std::ranges::equal(withoutAddOn(*this), withoutAddOn(o)))
+		return false;
+
+	// Both start with the same bar. If they were read on different lines, the gap in between is up to 7% of the length in known
+	// cases, while the digits below a symbol take up 10%.
+	auto gap = std::min(maxAbsComponent(position.bottomLeft() - o.position.topLeft()),
+						maxAbsComponent(position.topLeft() - o.position.bottomLeft()));
+	auto length = std::min(maxAbsComponent(position.topRight() - position.topLeft()),
+						   maxAbsComponent(o.position.topRight() - o.position.topLeft()));
+
+	return HaveIntersectingBoundingBoxes(position, o.position) || gap < length / 8;
+}
+
 bool BarcodeData::operator==(const BarcodeData& o) const
 {
 	if (format != o.format)

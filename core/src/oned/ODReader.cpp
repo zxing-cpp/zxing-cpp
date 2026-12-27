@@ -75,7 +75,7 @@ Reader::~Reader() = default;
 * image if "trying harder".
 */
 BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, const BinaryBitmap& image, bool tryHarder,
-						 bool rotate, bool isPure, int maxSymbols, int minLineCount, bool returnErrors)
+						 bool rotate, bool isPure, int maxSymbols, int minLineCount, bool returnErrors, bool readAddOn)
 {
 	BarcodesData res;
 
@@ -99,6 +99,19 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 	else
 		minLineCount = std::min(minLineCount, height);
 	std::vector<int> checkRows;
+
+	// Many lines may miss the add-on of an EAN/UPC symbol, as its bars are shorter. In known cases, a correct one was nearly
+	// always found on 25% of the lines or more, one that was cut off by the image border and therefore misread on 15% or less.
+	auto score = [](const BarcodeData& r) { return r.lineCount * (r.hasAddOn() ? 4 : 1); };
+
+	auto isDone = [&](const BarcodeData& r) {
+		if (r.lineCount < minLineCount)
+			return false;
+		if (!readAddOn || !(r.format & BarcodeFormat::EANUPC))
+			return true;
+		// the symbol may still turn up with its add-on on another line
+		return r.hasAddOn() && std::ranges::none_of(res, [&](auto&& o) { return r.differsInAddOn(o) && score(r) <= score(o); });
+	};
 
 	PatternRow bars;
 	bars.reserve(128); // e.g. EAN-13 has 59 bars/spaces
@@ -211,9 +224,7 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 							}
 						}
 
-						if (maxSymbols && Reduce(res, 0, [&](int s, const BarcodeData& r) {
-											  return s + (r.lineCount >= minLineCount);
-										  }) == maxSymbols) {
+						if (maxSymbols && std::ranges::count_if(res, isDone) == maxSymbols) {
 							goto out;
 						}
 					}
@@ -232,10 +243,17 @@ out:
 	// if symbols overlap, remove the one with a lower line count
 	for (auto a = res.begin(); a != res.end(); ++a)
 		for (auto b = std::next(a); b != res.end(); ++b)
-			if (HaveIntersectingBoundingBoxes(a->position, b->position))
+			if (a->differsInAddOn(*b)) {
+				if (score(*a) < score(*b))
+					std::swap(*a, *b);
+				*b = BarcodeData();
+			} else if (HaveIntersectingBoundingBoxes(a->position, b->position))
 				*(a->lineCount < b->lineCount ? a : b) = BarcodeData();
 
 	std::erase_if(res, [](auto&& r) { return r.format == BarcodeFormat::None; });
+
+	if (maxSymbols && Size(res) > maxSymbols)
+		res.resize(maxSymbols);
 
 #ifdef PRINT_DEBUG
 	SaveAsPBM(dbg, rotate ? "od-log-r.pnm" : "od-log.pnm");
@@ -246,11 +264,12 @@ out:
 
 BarcodesData Reader::read(const BinaryBitmap& image, int maxSymbols) const
 {
-	auto resH =
-		DoDecode(_readers, image, _opts.tryHarder(), false, _opts.isPure(), maxSymbols, _opts.minLineCount(), _opts.returnErrors());
+	bool readAddOn = _opts.eanAddOnSymbol() == EanAddOnSymbol::Read && !_opts.isPure();
+	auto resH = DoDecode(_readers, image, _opts.tryHarder(), false, _opts.isPure(), maxSymbols, _opts.minLineCount(),
+						 _opts.returnErrors(), readAddOn);
 	if ((!maxSymbols || Size(resH) < maxSymbols) && _opts.tryRotate()) {
 		auto resV = DoDecode(_readers, image, _opts.tryHarder(), true, _opts.isPure(), maxSymbols - Size(resH),
-								 _opts.minLineCount(), _opts.returnErrors());
+								 _opts.minLineCount(), _opts.returnErrors(), readAddOn);
 		resH.insert(resH.end(), std::make_move_iterator(resV.begin()), std::make_move_iterator(resV.end()));
 	}
 	return resH;

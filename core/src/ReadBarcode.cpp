@@ -298,9 +298,13 @@ Barcodes ReadBarcodes(const ImageView& _iv, const ReaderOptions& opts)
 				for (auto& r : rs) {
 					if (iv.width() != _iv.width())
 						r.d->position = Scale(r.position(), _iv.width() / iv.width());
-					if (!Contains(res, r)) {
-						r.setReaderOptions(opts);
-						r.d->isInverted = bitmap->inverted();
+					r.setReaderOptions(opts);
+					r.d->isInverted = bitmap->inverted();
+					// the add-on of an EAN/UPC symbol may be readable in one of the layers only
+					if (auto it = FindIf(res, [&](auto&& o) { return r.d->differsInAddOn(*o.d); }); it != res.end()) {
+						if (!it->d->hasAddOn())
+							*it = std::move(r);
+					} else if (!Contains(res, r)) {
 						res.push_back(std::move(r));
 						--maxSymbols;
 					}

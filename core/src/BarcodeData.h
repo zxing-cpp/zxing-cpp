@@ -56,6 +56,12 @@ struct BarcodeData
 	inline bool isValid() const { return format != BarcodeFormat::None && !content.bytes.empty() && !error; }
 
 	inline int rotation() const { return narrow_cast<int>(std::lround(position.rotation() * 180 / std::numbers::pi)); }
+
+	// True if this is an EAN/UPC symbol that was read together with its add-on.
+	inline bool hasAddOn() const { return content.symbology.code == 'E' && content.symbology.modifier == '3'; }
+
+	// True if this and 'o' are the same EAN/UPC symbol, but read with different add-ons or only one of them with an add-on.
+	bool differsInAddOn(const BarcodeData& o) const;
 };
 
 using BarcodesData = std::vector<BarcodeData>;

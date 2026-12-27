@@ -460,6 +460,67 @@ TEST(CreateBarcodeTest, RandomDataBar)
 	randomTest(DataBarLtd);
 	randomTest(DataBarExp);
 }
+
+TEST(CreateBarcodeTest, ReadEANUPCAddOn)
+{
+	auto opts = ReaderOptions().formats(EANUPC).eanAddOnSymbol(EanAddOnSymbol::Read);
+	auto create = [](const std::string& text, BarcodeFormat format, WriterOptions&& wOpts) {
+		return WriteBarcodeToImage(CreateBarcodeFromText(text, format), wOpts);
+	};
+
+	for (auto [format, text, addOn] : {std::tuple{EAN13, "9780201752847+", "55999"},
+									   {UPCA, "012345678905+", "12"},
+									   {UPCE, "01234565+", "12"},
+									   {EAN8, "12345670+", "12"}}) {
+		SCOPED_TRACE(ToString(format));
+
+		// the bars of the add-on start 8 modules below those of the symbol
+		auto image = create(std::string(text) + addOn, format, WriterOptions().scale(3));
+		auto res = ReadBarcodes(image, opts);
+		ASSERT_EQ(res.size(), 1);
+		EXPECT_EQ(res[0].extra("EanAddOn"), addOn);
+
+		// the search starts in the middle, which is above the add-on
+		EXPECT_EQ(ReadBarcode(ImageView(image).cropped(0, 0, image.width(), 3 * 11), opts).extra("EanAddOn"), addOn);
+
+		// change the add-on such that it is only readable in the downscaled or only in the original image
+		image = create(std::string(text) + addOn, format, WriterOptions().scale(6));
+		int width = image.width(), addOnStart = width - 6 * (format == EAN13 ? 52 : 25);
+		for (bool downscaled : {true, false}) {
+			SCOPED_TRACE(downscaled);
+			std::vector<uint8_t> data(image.data(), image.data() + width * image.height());
+			for (int y = 0; y < image.height(); ++y)
+				for (int x = addOnStart; x < width; ++x)
+					if (auto& v = data[y * width + x]; downscaled && x % 3 == 0)
+						v = 255 - v / 2;
+					else if (!downscaled && y % 3 != 0)
+						v = 255;
+			res = ReadBarcodes(ImageView(data.data(), width, image.height(), ImageFormat::Lum), opts);
+			ASSERT_EQ(res.size(), 1);
+			EXPECT_EQ(res[0].extra("EanAddOn"), addOn);
+		}
+	}
+
+	// two symbols, one above the other, that differ in their add-on only or have none
+	for (auto [top, bottom] : {std::pair{"9780201752847+01", "9780201752847+02"}, {"9780201379624", "9780201752847"}}) {
+		std::vector<std::string> texts, found;
+		std::vector<uint8_t> data;
+		int width = 0;
+		for (auto text : {top, bottom}) {
+			auto barcode = CreateBarcodeFromText(text, EAN13);
+			auto image = WriteBarcodeToImage(barcode, WriterOptions().scale(3).addHRT(true));
+			texts.push_back(barcode.text());
+			data.insert(data.end(), image.data(), image.data() + image.width() * image.height());
+			width = image.width();
+		}
+		ImageView image(data.data(), width, Size(data) / width, ImageFormat::Lum);
+		for (auto&& barcode : ReadBarcodes(image, opts))
+			found.push_back(barcode.text());
+		std::ranges::sort(found);
+		EXPECT_EQ(found, texts);
+		EXPECT_EQ(ReadBarcodes(image, ReaderOptions(opts).maxNumberOfSymbols(1)).size(), 1);
+	}
+}
 #endif // ZXING_READERS
 
 #if defined(ZXING_READERS)
