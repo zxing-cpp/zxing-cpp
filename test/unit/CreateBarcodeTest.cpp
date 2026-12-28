@@ -234,7 +234,7 @@ TEST(CreateBarcodeTest, ISBN)
 	check(__LINE__, "9780201379624", ISBN, "]E0", "9780201379624", "39 37 38 30 32 30 31 33 37 39 36 32 34", false,
 		  "]E0\\0000269780201379624", "5D 45 30 39 37 38 30 32 30 31 33 37 39 36 32 34", "9780201379624", "Text");
 
-#ifdef ZXING_READERS
+#if defined(ZXING_READERS) && ZXING_ENABLE_1D
 	// an EAN-13 outside of the Bookland prefixes is not an ISBN
 	auto bc = CreateBarcodeFromText("4006381333931", CreatorOptions(EAN13));
 	EXPECT_FALSE(ReadBarcode(bc.symbol(), ReaderOptions().formats(ISBN).isPure(true)).isValid());
