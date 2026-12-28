@@ -176,15 +176,16 @@ public:
 class Image : public ImageView
 {
 	std::unique_ptr<uint8_t[]> _memory;
-	Image(std::unique_ptr<uint8_t[]>&& data, int w, int h, ImageFormat f)
-		: ImageView(data.get(), static_cast<int>(int64_t(w) * h * PixStride(f)), w, h, f), _memory(std::move(data))
-	{}
 
 public:
 	Image() = default;
 	Image(int w, int h, ImageFormat f = ImageFormat::Lum)
-		: Image(std::make_unique<uint8_t[]>(int64_t(std::max(0, w)) * std::max(0, h) * PixStride(f)), w, h, f)
-	{}
+		// Construct ImageView with a placeholder pointer to perform validation of dimensions before allocating memory.
+		: ImageView((uint8_t*)-1, static_cast<int>(int64_t(w) * h * PixStride(f)), w, h, f)
+	{
+		_memory = std::make_unique<uint8_t[]>(int64_t(w) * h * PixStride(f));
+		_data = _memory.get();
+	}
 };
 
 } // ZXing
