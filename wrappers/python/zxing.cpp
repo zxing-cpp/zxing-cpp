@@ -118,26 +118,32 @@ auto read_barcodes_impl(nb::object _image, const BarcodeFormats* formats, bool t
 	nb::ndarray<nb::ro> arr;
 	ImageFormat imgfmt = ImageFormat::None;
 	try {
-		if (nb::hasattr(_image, "__array_interface__")) {
-			if (Contains(_type.c_str(), "PIL.")) {
-				// TODO: make sure we don't leak memory (anymore), see https://github.com/zxing-cpp/zxing-cpp/discussions/762
-				// TODO: make sure we don't make unnecessary copies of the data, see https://uploadcare.com/blog/fast-import-of-pillow-images-to-numpy-opencv-arrays/
-				_image.attr("load")();
-				const auto mode = nb::cast<std::string>(_image.attr("mode"));
-				if (mode == "L")
-					imgfmt = ImageFormat::Lum;
-				else if (mode == "RGB")
-					imgfmt = ImageFormat::RGB;
-				else if (mode == "RGBA")
-					imgfmt = ImageFormat::RGBA;
-				else {
-					// Unsupported mode in ImageFormat. Let's do conversion to L mode with PIL.
-					_image = _image.attr("convert")("L");
-					imgfmt = ImageFormat::Lum;
-				}
+		auto ai_attr = nb::object{};
+		if (Contains(_type.c_str(), "PIL.")) {
+			// TODO: make sure we don't leak memory (anymore), see https://github.com/zxing-cpp/zxing-cpp/discussions/762
+			// TODO: make sure we don't make unnecessary copies of the data, see https://uploadcare.com/blog/fast-import-of-pillow-images-to-numpy-opencv-arrays/
+			_image.attr("load")();
+			const auto mode = nb::cast<std::string>(_image.attr("mode"));
+			if (mode == "L")
+				imgfmt = ImageFormat::Lum;
+			else if (mode == "RGB")
+				imgfmt = ImageFormat::RGB;
+			else if (mode == "RGBA")
+				imgfmt = ImageFormat::RGBA;
+			else {
+				// Unsupported mode in ImageFormat. Let's do conversion to L mode with PIL.
+				_image = _image.attr("convert")("L");
+				imgfmt = ImageFormat::Lum;
 			}
+			// To prevent Pillow from calling toBytes() twice while querying/accessing the __array_interface__ attribute, we must
+			// neither call hasattr nor getattr with a default value.
+			ai_attr = nb::getattr(_image, "__array_interface__");
+		} else {
+			ai_attr = nb::getattr(_image, "__array_interface__", nb::object{});
+		}
 
-			auto ai = nb::cast<nb::dict>(_image.attr("__array_interface__"));
+		if (ai_attr.is_valid()) {
+			auto ai = nb::cast<nb::dict>(ai_attr);
 			auto shape = nb::cast<std::vector<size_t>>(ai["shape"]);
 			auto typestr = nb::cast<std::string>(ai["typestr"]);
 

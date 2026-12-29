@@ -166,6 +166,16 @@ class TestReadWrite(unittest.TestCase):
 		self.check_res(zxingcpp.read_barcode(img.convert("1")), format, text)
 		self.check_res(zxingcpp.read_barcode(img.convert("CMYK")), format, text)
 
+	@unittest.skipIf(not has_pil, "need PIL for read/write tests")
+	def test_pil_single_pixel_export(self):
+		from PIL import Image # pyright: ignore
+		from unittest.mock import patch
+
+		img = Image.fromarray(zxingcpp.create_barcode("test", BF.QRCode).to_image(scale=3)).convert("RGB")
+		with patch.object(img, "tobytes", wraps=img.tobytes) as export:
+			self.check_res(zxingcpp.read_barcode(img), BF.QRCode, "test")
+			self.assertEqual(export.call_count, 1)
+
 	@unittest.skipIf(not has_cv2, "need cv2 for read/write tests")
 	def test_write_read_cycle_cv2(self):
 		import cv2, numpy # pyright: ignore
