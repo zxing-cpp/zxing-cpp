@@ -93,6 +93,45 @@ TEST(DMEncodeDecodeTest, EncodeDecodeRectangle)
 			TestEncodeDecode(data.substr(0, len), DataMatrix::SymbolShape::RECTANGLE);
 }
 
+TEST(DMEncodeDecodeTest, C40EndOfDataRoundTrip)
+{
+	std::wstring payloads[] = {
+		L"A",
+		L"\u00E1",
+		L"AA!",
+		L"A\u00C1",
+		L"AA\u00C1",
+		L"AAAAAAA\u00C1",
+		L"AAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\u00C1",
+		L"AAAAAAAA!",
+		L"AAAAAAAAa",
+		L"AAAAAAAA\x01",
+	};
+
+	for (const auto& data : payloads)
+		for (auto shape : {DataMatrix::SymbolShape::NONE, DataMatrix::SymbolShape::SQUARE, DataMatrix::SymbolShape::RECTANGLE})
+			TestEncodeDecode(data, shape);
+}
+
+TEST(DMEncodeDecodeTest, X12AndEDIFACTLatchSeparatorsRoundTrip)
+{
+	std::wstring payloads[] = {
+		L"N1*12*M-1*LOT 7\rPID*5",
+		L"N3*12*9/1*LOT 7\rMAN*",
+		L"N4*LOT 7'SN1*NEW YORK*NEW YORK*LOT 7*NEW YORK",
+		L"N1*1.5\rITD*AB.C**P.O*EA",
+		L"N1*A/B\rDTM*AB.C**9/1*B2",
+	};
+
+	for (const auto& data : payloads)
+		for (auto shape : {DataMatrix::SymbolShape::NONE, DataMatrix::SymbolShape::SQUARE, DataMatrix::SymbolShape::RECTANGLE})
+			TestEncodeDecode(data, shape);
+}
+
 TEST(DMEncodeDecodeTest, EDIFACTWithEOD)
 {
 	using namespace DataMatrix;

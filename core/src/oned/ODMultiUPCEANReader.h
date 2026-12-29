@@ -15,14 +15,15 @@ namespace ZXing::OneD {
 */
 class MultiUPCEANReader : public RowReader
 {
-	bool readEAN8, readEAN13, readUPCA, readUPCE;
+	bool readEAN8, readEAN13, readUPCA, readUPCE, readISBN;
 public:
 	explicit MultiUPCEANReader(const ReaderOptions& opts)
 		: RowReader(opts),
 		  readEAN8(opts.hasFormat(BarcodeFormat::EAN8)),
 		  readEAN13(opts.hasFormat(BarcodeFormat::EAN13)),
 		  readUPCA(opts.hasFormat(BarcodeFormat::UPCA)),
-		  readUPCE(opts.hasFormat(BarcodeFormat::UPCE))
+		  readUPCE(opts.hasFormat(BarcodeFormat::UPCE)),
+		  readISBN(opts.hasFormat(BarcodeFormat::ISBN))
 	{}
 
 	BarcodeData decodePattern(int rowNumber, PatternView& next, std::unique_ptr<DecodingState>&) const override;

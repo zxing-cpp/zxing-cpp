@@ -10,6 +10,8 @@
 #include "Point.h"
 #include "Quadrilateral.h"
 
+#include <span>
+
 namespace ZXing {
 
 /**
@@ -40,6 +42,9 @@ public:
 
 	/// Project from the destination space (grid of modules) into the image space (bit matrix)
 	PointF operator()(PointF p) const;
+
+	/// Transform a horizontal row of grid centers, hoisting y-dependent terms out of the inner loop.
+	void transformRow(std::span<PointF> points, PointF first) const;
 
 	bool isValid() const { return !std::isnan(a33); }
 };

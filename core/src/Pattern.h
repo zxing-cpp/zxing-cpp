@@ -1,5 +1,5 @@
 /*
-* Copyright 2020 Axel Waggershauser
+* Copyright 2020-2026 Axel Waggershauser
 */
 // SPDX-License-Identifier: Apache-2.0
 
@@ -16,10 +16,31 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <iterator>
 #include <limits>
 #include <type_traits>
 #include <vector>
+
+#if defined(__SSE2__) || defined(__AVX2__)
+#include <immintrin.h>
+#endif
+
+#if !defined(__cpp_lib_byteswap) || __cpp_lib_byteswap < 202120
+namespace std {
+inline uint64_t byteswap(uint64_t x) noexcept
+{
+	return ((x & 0x00000000000000ffULL) << 56) |
+		   ((x & 0x000000000000ff00ULL) << 40) |
+		   ((x & 0x0000000000ff0000ULL) << 24) |
+		   ((x & 0x00000000ff000000ULL) << 8) |
+		   ((x & 0x000000ff00000000ULL) >> 8) |
+		   ((x & 0x0000ff0000000000ULL) >> 24) |
+		   ((x & 0x00ff000000000000ULL) >> 40) |
+		   ((x & 0xff00000000000000ULL) >> 56);
+}
+} // namespace std
+#endif
 
 namespace ZXing {
 
@@ -179,7 +200,7 @@ template <int N, int SUM>
 using FixedSparsePattern = FixedPattern<N, SUM, true>;
 
 template <bool E2E = false, int LEN, int SUM>
-double IsPattern(const PatternView& view, const FixedPattern<LEN, SUM, false>& pattern, int spaceInPixel = 0,
+ZX_FORCE_INLINE double IsPattern(const PatternView& view, const FixedPattern<LEN, SUM, false>& pattern, int spaceInPixel = 0,
 				double minQuietZone = 0, double moduleSizeRef = 0)
 {
 	if constexpr (E2E) {
@@ -254,6 +275,23 @@ double IsPattern(const PatternView& view, const FixedPattern<N, SUM, true>& patt
 	return moduleSize;
 }
 
+static ZX_FORCE_INLINE bool Is4x1E2E(const PatternView& view, int /* spaceInPixel */)
+{
+#if 1
+	auto mB = view[0], mS = view[1], MB = view[2], MS = view[3];
+	if (mB > MB)
+		std::swap(mB, MB);
+	if (mS > MS)
+		std::swap(mS, MS);
+	return MB <= mB * 3 / 2 + 1 && MS <= mS * 3 / 2 + 1 // limit min/max diff
+		   && MB <= 2 * mS + 1 && MS <= 2 * mB + 1;     // limit bar/space diff
+#else
+	auto v01 = view[0] + view[1], v12 = view[1] + view[2], v23 = view[2] + view[3];
+	auto [m, M] = std::minmax({v01, v12, v23});
+	return 3 * M - 3 <= 4 * m;
+#endif
+}
+
 template <bool E2E = false, int N, int SUM, bool IS_SPARSE>
 bool IsRightGuard(const PatternView& view, const FixedPattern<N, SUM, IS_SPARSE>& pattern, double minQuietZone,
 				  double moduleSizeRef = 0)
@@ -271,7 +309,7 @@ PatternView FindLeftGuard(const PatternView& view, int minSize, Pred isGuard)
 		return {};
 
 	auto window = view.subView(0, LEN);
-	if (window.isAtFirstBar() && isGuard(window, std::numeric_limits<int>::max()))
+	if (window.isAtFirstBar() && isGuard(window, std::numeric_limits<PatternView::value_type>::max()))
 		return window;
 	for (auto end = view.end() - minSize; window.data() < end; window.skipPair())
 		if (isGuard(window, window[-1]))
@@ -397,6 +435,50 @@ constexpr std::array<int, LEN> NormalizedPattern(const PatternView& view)
 	return is;
 }
 
+class SlidingWidth
+{
+	int _width;
+public:
+	SlidingWidth(int width) : _width(width) {}
+	bool operator()(int width) {
+		if (4 * width < 3 * _width + 4 || 4 * width > 5 * _width - 4)
+			return false;
+		_width = width;
+		return true;
+	}
+	int width() const { return _width; }
+};
+
+static inline uint64_t pack64(const uint8_t* p) noexcept
+{
+#if defined(__AVX2__)
+	static_assert(std::endian::native == std::endian::little, "AVX2 pack64 assumes little-endian");
+	const __m256i a = _mm256_slli_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p)), 7);
+	const __m256i b = _mm256_slli_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + 32)), 7);
+	return static_cast<uint32_t>(_mm256_movemask_epi8(a)) |
+		   (static_cast<uint64_t>(static_cast<uint32_t>(_mm256_movemask_epi8(b))) << 32);
+#elif defined(__SSE2__)
+	static_assert(std::endian::native == std::endian::little, "SSE2 pack64 assumes little-endian");
+	uint64_t m = 0;
+	for (int k = 0; k < 4; ++k) {
+		const __m128i v = _mm_slli_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 16 * k)), 7);
+		m |= static_cast<uint64_t>(static_cast<uint32_t>(_mm_movemask_epi8(v))) << (16 * k);
+	}
+	return m;
+#else
+	uint64_t m = 0;
+	for (int k = 0; k < 8; ++k) {
+		uint64_t x;
+		std::memcpy(&x, p + 8 * k, 8);
+		if constexpr (std::endian::native != std::endian::little)
+			x = std::byteswap(x);
+		x &= 0x0101010101010101ULL;
+		m |= ((x * 0x0102040810204080ULL) >> 56) << (8 * k);
+	}
+	return m;
+#endif
+}
+
 template<typename I>
 void GetPatternRow(Range<I> b_row, PatternRow& p_row)
 {
@@ -420,6 +502,62 @@ void GetPatternRow(Range<I> b_row, PatternRow& p_row)
 
 	if (*lastPos)
 		p_row.push_back(0); // last value is number of white pixels, here 0
+#elif 1
+	p_row.resize(b_row.size() + 2);
+	if constexpr (std::contiguous_iterator<I> && sizeof(std::remove_cv_t<std::iter_value_t<I>>) == 1) {
+		const auto* src = std::to_address(b_row.begin());
+		const int n = Size(b_row);
+		auto* out = p_row.data();
+		auto* o = out;
+		int last = 0;
+		uint64_t prev = 0;
+
+		auto process = [&](uint64_t m, int base) {
+			const uint64_t shifted = (m << 1) | prev;
+			prev = m >> 63;
+			for (uint64_t t = m ^ shifted; t; t &= t - 1) {
+				const int pos = base + std::countr_zero(t);
+				*o++ = static_cast<uint16_t>(pos - last);
+				last = pos;
+			}
+		};
+
+		int i = 0;
+		for (; i + 64 <= n; i += 64)
+			process(pack64(src + i), i);
+
+		if (i < n) {
+			alignas(64) uint8_t buf[64];
+			const int r = n - i;
+			std::memcpy(buf, src + i, r);
+			std::memset(buf + r, src[n - 1], 64 - r);
+			process(pack64(buf), i);
+		}
+
+		*o++ = static_cast<uint16_t>(n - last);
+		int k = o - out;
+		if (src[n - 1])
+			p_row[k++] = 0; // trailing white run of length 0
+		p_row.resize(k);
+	} else {
+		std::fill(p_row.begin(), p_row.end(), 0);
+
+		auto bitPos = b_row.begin();
+		const auto bitPosEnd = b_row.end();
+		auto intPos = p_row.data();
+
+		if (*bitPos)
+			intPos++; // first value is number of white pixels, here 0
+		while (++bitPos != bitPosEnd) {
+			++(*intPos);
+			intPos += bitPos[0] != bitPos[-1];
+		}
+		++(*intPos);
+		if (bitPos[-1])
+			intPos++;
+
+		p_row.resize(intPos - p_row.data() + 1);
+	}
 #else
 	p_row.resize(b_row.size() + 2);
 	std::fill(p_row.begin(), p_row.end(), 0);

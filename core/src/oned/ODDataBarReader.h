@@ -16,8 +16,13 @@ namespace ZXing::OneD {
 */
 class DataBarReader : public RowReader
 {
+	bool stacked = true;
+
 public:
-	using RowReader::RowReader;
+	explicit DataBarReader(const ReaderOptions& opts)
+		: RowReader(opts),
+		  stacked(!_opts.hasFormat(BarcodeFormat::DataBarOmni) || _opts.hasFormat(BarcodeFormat::DataBar) || _opts.tryHarder())
+	{}
 
 	BarcodeData decodePattern(int rowNumber, PatternView& next, std::unique_ptr<DecodingState>& state) const override;
 };

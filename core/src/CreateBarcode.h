@@ -72,6 +72,9 @@ public:
 	/// GS1 mode (most 2D symbologies + Code128)
 	ZX_RO_PROPERTY(bool, gs1);
 
+	/// Disable GS1 data validation (requires gs1 mode)
+	ZX_RO_PROPERTY(bool, gs1NoCheck);
+
 	/// Set the "reader init" flag (most 2D symbologies)
 	ZX_RO_PROPERTY(bool, readerInit);
 

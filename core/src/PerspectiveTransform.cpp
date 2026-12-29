@@ -78,4 +78,16 @@ PointF PerspectiveTransform::operator()(PointF p) const
 	return {(a11 * p.x + a21 * p.y + a31) / denominator, (a12 * p.x + a22 * p.y + a32) / denominator};
 }
 
+void PerspectiveTransform::transformRow(std::span<PointF> points, PointF first) const
+{
+	const value_t baseX = a21 * first.y + a31;
+	const value_t baseY = a22 * first.y + a32;
+	const value_t baseD = a23 * first.y + a33;
+	for (auto& point : points) {
+		const value_t invDenominator = 1.0 / (a13 * first.x + baseD);
+		point = {(a11 * first.x + baseX) * invDenominator, (a12 * first.x + baseY) * invDenominator};
+		first.x += 1.0;
+	}
+}
+
 } // ZXing

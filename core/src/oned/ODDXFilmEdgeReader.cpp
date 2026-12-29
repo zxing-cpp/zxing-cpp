@@ -116,16 +116,16 @@ BarcodeData DXFilmEdgeReader::decodePattern(int rowNumber, PatternView& next, st
 	auto dxState = static_cast<DXFEState*>(state.get());
 
 	// Only consider rows below the center row of the image
-	if (!_opts.tryRotate() && rowNumber < dxState->centerRow - 1)
+	if (!_opts.tryRotate() && rowNumber < dxState->centerRow - 1) {
+		next = {};
 		return {};
-
+	}
 	// Look for a pattern that is part of both the clock as well as the data track (omitting the first bar)
 	constexpr auto Is4x1 = [](const PatternView& view, int spaceInPixel) {
-#if 0
+#if 1
 		// Find min/max of 4 consecutive bars/spaces and make sure they are close together.
 		auto a = view[1], b = view[2], c = view[3], d = view[4];
-		auto m = std::min(std::min(a, b), std::min(c, d));
-		auto M = std::max(std::max(a, b), std::max(c, d));
+		auto [m, M] = std::minmax({a, b, c, d});
 		return M <= m * 4 / 3 + 1 && spaceInPixel > m / 2;
 #else
 		// perform a very rough check to see if the 4 bars/spaces are close together
@@ -135,8 +135,17 @@ BarcodeData DXFilmEdgeReader::decodePattern(int rowNumber, PatternView& next, st
 #endif
 	};
 
+	constexpr auto IsClockPrefix = [](const PatternView& view, int spaceInPixel) {
+		// Find the pattern {5, 1, 1, 1, 1}.
+		auto x = view[0], a = view[1], b = view[2], c = view[3], d = view[4];
+		if ((x < 3 * a) | (x > 7 * a))
+			return false;
+		auto [m, M] = std::minmax({a, b, c, d});
+		return ((x > 4 * m) & (x < 6 * M)) && M <= m * 4 / 3 + 1 && spaceInPixel > m / 2;
+	};
+
 	// 12 is the minimum size of the data track (at least one product class bit + one parity bit)
-	next = FindLeftGuard<4>(next, 10, Is4x1);
+	next = dxState->clocks.empty() ? FindLeftGuard<5>(next, 10, IsClockPrefix) : FindLeftGuard<4>(next, 10, Is4x1);
 	if (!next.isValid())
 		return {};
 

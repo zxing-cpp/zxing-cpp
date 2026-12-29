@@ -42,9 +42,11 @@ DetectorResult SampleGrid(const BitMatrix& image, int width, int height, const R
 
 	BitMatrix res(width, height);
 	for (auto&& [x0, x1, y0, y1, mod2Pix] : rois) {
-		for (int y = y0; y < y1; ++y)
+		std::vector<PointF> rowPoints(x1 - x0);
+		for (int y = y0; y < y1; ++y) {
+			mod2Pix.transformRow(rowPoints, centered(PointI(x0, y)));
 			for (int x = x0; x < x1; ++x) {
-				auto p = mod2Pix(centered(PointI{x, y}));
+				auto p = rowPoints[x - x0]; // == mod2Pix(centered(PointI(x, y)))
 				// Due to a "numerical instability" in the PerspectiveTransform generation/application it has been observed
 				// that even though all boundary grid points get projected inside the image, it can still happen that an
 				// inner grid points is not. See #563. A true perspective transformation cannot have this property.
@@ -67,6 +69,7 @@ DetectorResult SampleGrid(const BitMatrix& image, int width, int height, const R
 #endif
 					res.set(x, y);
 			}
+		}
 	}
 
 	log_l("width: %d, height: %d", width, height);

@@ -20,9 +20,17 @@ BarcodeData ITFReader::decodePattern(int rowNumber, PatternView& next, std::uniq
 	const int minCharCount = _opts.formats().size() == 1 ? 4 : 6; // if we are only looking for ITF, we accept shorter symbols
 	const int minQuietZone = 6; // spec requires 10
 
+#if 1 // use fast 1:1:1:1 start pattern plausibility check, then E2E check for the whole start pattern
+	next = FindLeftGuard<4>(next, 4 + 10 + 3, [](const PatternView& view, int spaceInPixel) {
+		return spaceInPixel >= view.subView(0, 4).sum() && Is4x1E2E(view, spaceInPixel);
+	});
+	if (!next.isValid() || !IsPattern<true>(next, FixedPattern<4, 4>{1, 1, 1, 1}, next.spaceInFront(), minQuietZone))
+		return {};
+#else
 	next = FindLeftGuard(next, 4 + 10 + 3, FixedPattern<4, 4>{1, 1, 1, 1}, minQuietZone);
 	if (!next.isValid())
 		return {};
+#endif
 
 	// get threshold of first character pair
 	auto threshold = NarrowWideThreshold(next.subView(4, 10));

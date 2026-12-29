@@ -30,7 +30,7 @@ static constexpr std::array CHARACTER_ENCODINGS = {
 	0x109, 0x049, 0x148, 0x019, 0x118, 0x058, 0x00D, 0x10C, 0x04C, 0x01C, // A-J
 	0x103, 0x043, 0x142, 0x013, 0x112, 0x052, 0x007, 0x106, 0x046, 0x016, // K-T
 	0x181, 0x0C1, 0x1C0, 0x091, 0x190, 0x0D0, 0x085, 0x184, 0x0C4, 0x0A8, // U-$
-	0x0A2, 0x08A, 0x02A, 0x094 // /-% , *
+	0x0A2, 0x08A, 0x02A, 0x094 // /, +, %, *
 };
 
 static_assert(Size(ALPHABET) == Size(CHARACTER_ENCODINGS), "table size mismatch");
@@ -122,39 +122,67 @@ BarcodeData Code39Reader::decodePattern(int rowNumber, PatternView& next, std::u
 {
 	// minimal number of characters that must be present (including start, stop and checksum characters)
 	int minCharCount = _opts.validateOptionalChecksum() ? 4 : 3;
-	auto isStartOrStopSymbol = [](char c) { return c == '*'; };
 
-	// provide the indices with the narrow bars/spaces which have to be equally wide
-	constexpr auto START_PATTERN = FixedSparsePattern<CHAR_LEN, 6>{0, 2, 3, 5, 7, 8};
 	// the spec requires a quiet zone of 10x narrow bar width, so with a 1:3 narrow:wide ratio
 	// and 3w+6n, a single character is 15x wide, so the below scale would need to be 2/3.
 	// This value used to be 1/2 but real-world feedback suggests 1/3 is preferable.
 	constexpr float QUIET_ZONE_SCALE = 1.f/3;
+	constexpr int START_STOP_PATTERN = 0x94; // pattern for '*' (start/stop character)
 
+#if 0
+	// provide the indices with the narrow bars/spaces which have to be equally wide
+	constexpr auto START_PATTERN = FixedSparsePattern<CHAR_LEN, 6>{0, 2, 3, 5, 7, 8};
 	next = FindLeftGuard(next, minCharCount * CHAR_LEN, START_PATTERN, QUIET_ZONE_SCALE * 12);
+#else
+	next = FindLeftGuard<CHAR_LEN>(next, minCharCount * CHAR_LEN, [](const PatternView& view, int spaceInPixel) {
+		// Fuzzy pre-filter for '*' (nWnnWnWnn), the caller does the exact check.
+		if (spaceInPixel < 2 * (view[3] + view[5]))
+			return false;
+
+		// edge-to-edge sums: nXY is 2 modules, wXY is 3 to 4 modules
+		int n23 = view[2] + view[3], w01 = view[0] + view[1], w34 = view[3] + view[4];
+		// the quiet zone has to be at least 4 modules (spec says 10)
+		if (!((w01 > n23) & (w01 < 3 * n23) & (w34 > n23) & (w34 < 3 * n23)))
+			return false;
+
+		if (spaceInPixel * 3 < view.sum())
+			return false;
+
+		int n78 = view[7] + view[8], w45 = view[4] + view[5], w56 = view[5] + view[6], w67 = view[6] + view[7];
+		if (!((n78 < 2 * n23) & (n23 < 2 * n78) & (w45 > n23) & (w45 < 3 * n23) & (w56 > n78) & (w56 < 3 * n78) & (w67 > n78)
+			  & (w67 < 3 * n78)))
+			return false;
+
+		return true;
+	});
+#endif
 	if (!next.isValid())
 		return {};
 
-	if (!isStartOrStopSymbol(DecodeNarrowWidePattern(next, CHARACTER_ENCODINGS, ALPHABET))) // read off the start pattern
+	if (NarrowWideBitPattern<CHAR_LEN>(next) != START_STOP_PATTERN) // check for valid start pattern '*'
 		return {};
 
 	int xStart = next.pixelsInFront();
-	int maxInterCharacterSpace = next.sum() / 2; // spec actually says 1 narrow space, width/2 is about 4
+	SlidingWidth widthIsOk(next.sum());
 
 	std::string txt;
 	txt.reserve(20);
 
-	do {
+	while(true) {
 		// check remaining input width and inter-character space
-		if (!next.skipSymbol() || !next.skipSingle(maxInterCharacterSpace))
+		if (!next.skipSymbol() || !next.skipSingle(widthIsOk.width() / 2)) // spec actually says 1 narrow space, width/2 is about 4
 			return {};
 
-		txt += DecodeNarrowWidePattern(next, CHARACTER_ENCODINGS, ALPHABET);
+		if (!widthIsOk(next.sum()))
+			return {};
+
+		auto pattern = NarrowWideBitPattern<CHAR_LEN>(next);
+		if (pattern == START_STOP_PATTERN)
+			break;
+		txt += LookupBitPattern(pattern, CHARACTER_ENCODINGS, ALPHABET);
 		if (txt.back() == 0)
 			return {};
-	} while (!isStartOrStopSymbol(txt.back()));
-
-	txt.pop_back(); // remove asterisk
+	}
 
 	// check txt length and whitespace after the last char. See also FindStartPattern.
 	if (Size(txt) < minCharCount - 2 || !next.hasQuietZoneAfter(QUIET_ZONE_SCALE))

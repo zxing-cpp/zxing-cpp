@@ -240,7 +240,7 @@ out:
 	// remove all symbols with insufficient line count
 	std::erase_if(res, [&](auto&& r) { return r.lineCount < minLineCount; });
 
-	// if symbols overlap, remove the one with a lower line count
+	// if symbols overlap or contradict each other, remove the weaker one
 	for (auto a = res.begin(); a != res.end(); ++a)
 		for (auto b = std::next(a); b != res.end(); ++b)
 			if (a->differsInAddOn(*b)) {
@@ -249,6 +249,10 @@ out:
 				*b = BarcodeData();
 			} else if (HaveIntersectingBoundingBoxes(a->position, b->position))
 				*(a->lineCount < b->lineCount ? a : b) = BarcodeData();
+			else if (a->isContradictedBy(*b, true))
+				*a = BarcodeData();
+			else if (b->isContradictedBy(*a, true))
+				*b = BarcodeData();
 
 	std::erase_if(res, [](auto&& r) { return r.format == BarcodeFormat::None; });
 
@@ -256,7 +260,8 @@ out:
 		res.resize(maxSymbols);
 
 #ifdef PRINT_DEBUG
-	SaveAsPBM(dbg, rotate ? "od-log-r.pnm" : "od-log.pnm");
+	static int i = 0;
+	SaveAsPBM(dbg, (rotate ? "od-log-r" : "od-log") + std::to_string(i++) + ".pnm");
 #endif
 
 	return res;

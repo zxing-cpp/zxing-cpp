@@ -53,6 +53,9 @@ struct BarcodeData
 
 	bool operator==(const BarcodeData& other) const;
 
+	// True if this is a different linear reading of (probably) the same printed symbol as the stronger 'o'.
+	bool isContradictedBy(const BarcodeData& o, bool sameLayer) const;
+
 	inline bool isValid() const { return format != BarcodeFormat::None && !content.bytes.empty() && !error; }
 
 	inline int rotation() const { return narrow_cast<int>(std::lround(position.rotation() * 180 / std::numbers::pi)); }

@@ -178,6 +178,12 @@ TEST(DMHighLevelEncodeTest, TextEncodation)
 	EXPECT_EQ(visualized, "239 91 11 91 11 91 11 16 218 236 107 181 69 254 129 237");
 }
 
+TEST(DMHighLevelEncodeTest, LatchToX12AndEDIFACTOnlyWithNativeCharacters)
+{
+	EXPECT_NO_THROW(Encode(L"N1*12*M-1*LOT 7\rPID*5"));
+	EXPECT_NO_THROW(Encode(L"N1*1.5\rITD*AB.C**P.O*EA"));
+}
+
 TEST(DMHighLevelEncodeTest, X12Encodation)
 {
 	// 238 shifts to X12 encodation, 254 unlatches

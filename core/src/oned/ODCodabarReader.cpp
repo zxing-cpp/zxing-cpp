@@ -40,20 +40,6 @@ constexpr float QUIET_ZONE_SCALE = 0.5f;
 // some codabar generator allow the codabar string to be closed by every
 // character. This will cause lots of false positives!
 
-bool IsLeftGuard(const PatternView& view, int spaceInPixel)
-{
-#if 0
-	return spaceInPixel > view.sum() * QUIET_ZONE_SCALE &&
-		   Contains({0x1A, 0x29, 0x0B, 0x0E}, RowReader::NarrowWideBitPattern(view));
-#else
-	// "ABCD" all start with a narrow bar and have a wide space in the middle and either on 1st or 3rd position.
-	// The following check is not completely specific but very fast and the final check happens in isStartOrStopSymbol().
-	// Gain over the old check is a 10% - 15% reduction of the total runtime for a Codabar search on Lum input data.
-	return spaceInPixel > view[0] * 4 && view[0] < view[3] && view[1] + view[5] > view[3]
-		   && spaceInPixel > view.sum() * QUIET_ZONE_SCALE;
-#endif
-}
-
 BarcodeData CodabarReader::decodePattern(int rowNumber, PatternView& next, std::unique_ptr<DecodingState>&) const
 {
 	// minimal number of characters that must be present (including start, stop and checksum characters)
@@ -62,23 +48,41 @@ BarcodeData CodabarReader::decodePattern(int rowNumber, PatternView& next, std::
 	const int minCharCount = 4;
 	auto isStartOrStopSymbol = [](char c) { return 'A' <= c && c <= 'D'; };
 
+	constexpr auto IsLeftGuard = [](const PatternView& view, int spaceInPixel) -> bool {
+#if 0
+		return spaceInPixel > view.sum() * QUIET_ZONE_SCALE
+			   && Contains({0x1A, 0x29, 0x0B, 0x0E}, RowReader::NarrowWideBitPattern(view));
+#else
+		// "ABCD" all start with a narrow bar and have a wide space in the middle and either on 1st or 3rd position.
+		// The following check is not completely specific but very fast and the final check happens in isStartOrStopSymbol().
+		// Gain over the old check is a 20% - 30% reduction of the total runtime for a Codabar search on Lum input data.
+		int b0 = view[0], s3 = view[3], s15 = view[1] + view[5];
+		return ((spaceInPixel > 4 * b0) & (b0 < s3) & (s15 > s3) & (s15 < 2 * s3)
+				&& spaceInPixel > view.sum() / 2); // see QUIET_ZONE_SCALE
+#endif
+	};
+
 	next = FindLeftGuard<CHAR_LEN>(next, minCharCount * CHAR_LEN, IsLeftGuard);
 	if (!next.isValid())
 		return {};
 
-	int xStart = next.pixelsInFront();
-	int maxInterCharacterSpace = next.sum() / 2; // spec actually says 1 narrow space, width/2 is about 4
+	auto pat = NarrowWideBitPattern<CHAR_LEN>(next);
+	if (pat != 0x1A && pat != 0x29 && pat != 0x0B && pat != 0x0E) // check for valid start pattern
+		return {};
 
 	std::string txt;
 	txt.reserve(20);
-	txt += DecodeNarrowWidePattern(next, CHARACTER_ENCODINGS, ALPHABET); // read off the start pattern
+	txt += LookupBitPattern(pat, CHARACTER_ENCODINGS, ALPHABET); // read off the start pattern
 
-	if (!isStartOrStopSymbol(txt.back()))
-		return {};
+	int xStart = next.pixelsInFront();
+	SlidingWidth widthIsOk(next.sum());
 
 	do {
-		// check remaining input width and inter-character space
-		if (!next.skipSymbol() || !next.skipSingle(maxInterCharacterSpace))
+		// check remaining input width and inter-character space (spec actually says 1 narrow space, width/2 is about 4)
+		if (!next.skipSymbol() || !next.skipSingle(widthIsOk.width() / 2))
+			return {};
+
+		if (!widthIsOk(next.sum()))
 			return {};
 
 		txt += DecodeNarrowWidePattern(next, CHARACTER_ENCODINGS, ALPHABET);

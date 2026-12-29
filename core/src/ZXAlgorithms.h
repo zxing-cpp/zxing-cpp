@@ -361,3 +361,11 @@ T LoadU(const void* ptr)
 }
 
 } // ZXing
+
+#if defined(__clang__) || defined(__GNUC__)
+#define ZX_FORCE_INLINE inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define ZX_FORCE_INLINE __forceinline
+#else
+#define ZX_FORCE_INLINE inline
+#endif

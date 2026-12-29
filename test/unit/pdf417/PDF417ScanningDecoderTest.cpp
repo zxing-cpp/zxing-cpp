@@ -3,8 +3,11 @@
 */
 // SPDX-License-Identifier: Apache-2.0
 
+#include "BitMatrix.h"
 #include "DecoderResult.h"
+#include "ResultPoint.h"
 #include "pdf417/PDFScanningDecoder.h"
+#include "pdf417/ZXNullable.h"
 
 #include "gtest/gtest.h"
 
@@ -40,6 +43,19 @@ TEST(PDF417ScanningDecoderTest, BadSymbolLengthDescriptor)
 		EXPECT_EQ(result.text(), L"AB");
 		EXPECT_EQ(codewords[0], 2);
 	}
+}
+
+TEST(PDF417ScanningDecoderTest, EdgeBounds)
+{
+	BitMatrix allBlack(32, 8);
+	for (int y = 0; y < allBlack.height(); ++y)
+		for (int x = 0; x < allBlack.width(); ++x)
+			allBlack.set(x, y);
+
+	EXPECT_NO_THROW(ScanningDecoder::Decode(allBlack, {}, {}, {}, {}, 17, 17));
+
+	BitMatrix allWhite(32, 8);
+	EXPECT_NO_THROW(ScanningDecoder::Decode(allWhite, {}, {}, {}, {}, 17, 17));
 }
 
 TEST(PDF417ScanningDecoderTest, TooManyCodewords)

@@ -147,6 +147,22 @@ static LumImage ExtractLum(const ImageView& iv, P projection)
 	return res;
 }
 
+template<int N, int R, int G, int B>
+static LumImage ExtractLum(const ImageView& iv)
+{
+	// spelled out version of the above to help clang's auto-vectorizer
+	LumImage res(iv.width(), iv.height());
+
+	auto* dst = res.data();
+	for(int y = 0; y < iv.height(); ++y) {
+		const uint8_t* src = iv.data(0, y);
+		for(int x = 0, w = iv.width(); x < w; ++x, src += N)
+			*dst++ = RGBToLum(src[R], src[G], src[B]);
+	}
+
+	return res;
+}
+
 class LumImagePyramid
 {
 	std::vector<LumImage> buffers;
@@ -211,11 +227,11 @@ ImageView SetupLumImageView(ImageView iv, LumImage& lum, const ReaderOptions& op
 	if (opts.binarizer() == Binarizer::GlobalHistogram || opts.binarizer() == Binarizer::LocalAverage) {
 		// manually spell out the 3 most common pixel formats to get at least gcc to vectorize the code
 		if (iv.format() == ImageFormat::RGB && iv.pixStride() == 3) {
-			lum = ExtractLum(iv, [](const uint8_t* src) { return RGBToLum(src[0], src[1], src[2]); });
+			lum = ExtractLum<3, 0, 1, 2>(iv);
 		} else if (iv.format() == ImageFormat::RGBA && iv.pixStride() == 4) {
-			lum = ExtractLum(iv, [](const uint8_t* src) { return RGBToLum(src[0], src[1], src[2]); });
+			lum = ExtractLum<4, 0, 1, 2>(iv);
 		} else if (iv.format() == ImageFormat::BGR && iv.pixStride() == 3) {
-			lum = ExtractLum(iv, [](const uint8_t* src) { return RGBToLum(src[2], src[1], src[0]); });
+			lum = ExtractLum<3, 2, 1, 0>(iv);
 		} else if (iv.format() != ImageFormat::Lum) {
 			lum = ExtractLum(iv, [r = RedIndex(iv.format()), g = GreenIndex(iv.format()), b = BlueIndex(iv.format())](
 									 const uint8_t* src) { return RGBToLum(src[r], src[g], src[b]); });
@@ -278,6 +294,7 @@ Barcodes ReadBarcodes(const ImageView& _iv, const ReaderOptions& opts)
 	int maxSymbols = opts.maxNumberOfSymbols() ? opts.maxNumberOfSymbols() : INT_MAX;
 	for (auto&& iv : pyramid.layers) {
 		auto bitmap = CreateBitmap(opts.binarizer(), iv);
+		const auto nFiner = res.size(); // layers go from fine to coarse
 #ifdef PRINT_DEBUG_
 		static int l = 0;
 		SaveAsPBM(*bitmap->getBitMatrix(), "layer-" + std::to_string(l++) + ".pnm");
@@ -304,7 +321,9 @@ Barcodes ReadBarcodes(const ImageView& _iv, const ReaderOptions& opts)
 					if (auto it = FindIf(res, [&](auto&& o) { return r.d->differsInAddOn(*o.d); }); it != res.end()) {
 						if (!it->d->hasAddOn())
 							*it = std::move(r);
-					} else if (!Contains(res, r)) {
+					} else if (!Contains(res, r) && std::none_of(res.begin(), res.begin() + nFiner, [&](auto&& o) {
+							return r.d->isContradictedBy(*o.d, false);
+						})) {
 						res.push_back(std::move(r));
 						--maxSymbols;
 					}

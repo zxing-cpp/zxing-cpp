@@ -415,39 +415,29 @@ static constexpr const std::array<uint16_t, 2787> CODEWORD_TABLE = {
 
 using ModuleBitCountType = std::array<int, CodewordDecoder::BARS_IN_MODULE>;
 
-static ModuleBitCountType SampleBitCounts(const ModuleBitCountType& moduleBitCount)
+// Sample each module at its center and cross-multiply the comparisons by the total width.
+// This builds the 17-bit codeword directly, avoiding both float divisions and temporary arrays.
+static int SampleBitValue(const ModuleBitCountType& moduleBitCount)
 {
-	float bitCountSum = Reduce(moduleBitCount);
-	ModuleBitCountType result;
-	result.fill(0);
+	const int bitCountSum = Reduce(moduleBitCount);
+	const int scale = 2 * CodewordDecoder::MODULES_IN_CODEWORD;
 	int bitCountIndex = 0;
 	int sumPreviousBits = 0;
-	for (int i = 0; i < CodewordDecoder::MODULES_IN_CODEWORD; i++) {
-		float sampleIndex = bitCountSum / (2 * CodewordDecoder::MODULES_IN_CODEWORD) + (i * bitCountSum) / CodewordDecoder::MODULES_IN_CODEWORD;
-		if (sumPreviousBits + moduleBitCount[bitCountIndex] <= sampleIndex) {
-			sumPreviousBits += moduleBitCount[bitCountIndex];
-			bitCountIndex++;
-			if (bitCountIndex == Size(moduleBitCount)) { // this check is not done in original code, so I guess this should not happen?
-				break;
-			}
-		}
-		result[bitCountIndex]++;
-	}
-	return result;
-}
+	int bitValue = 0;
 
-static int GetBitValue(const ModuleBitCountType& moduleBitCount)
-{
-	int result = 0;
-	for (size_t i = 0; i < moduleBitCount.size(); i++)
-		for (int bit = 0; bit < moduleBitCount[i]; bit++)
-			AppendBit(result, i % 2 == 0);
-	return result;
+	for (int i = 0; i < CodewordDecoder::MODULES_IN_CODEWORD; i++) {
+		if (bitCountIndex < Size(moduleBitCount)
+			&& (sumPreviousBits + moduleBitCount[bitCountIndex]) * scale <= (2 * i + 1) * bitCountSum) {
+			sumPreviousBits += moduleBitCount[bitCountIndex++];
+		}
+		bitValue = (bitValue << 1) | ((bitCountIndex & 1) ^ 1);
+	}
+	return bitValue;
 }
 
 static int GetDecodedCodewordValue(const ModuleBitCountType& moduleBitCount)
 {
-	int decodedValue = GetBitValue(moduleBitCount);
+	const int decodedValue = SampleBitValue(moduleBitCount);
 	return CodewordDecoder::GetCodeword(decodedValue) == -1 ? -1 : decodedValue;
 }
 
@@ -523,7 +513,7 @@ static int GetClosestDecodedValue(const ModuleBitCountType& moduleBitCount)
 int
 CodewordDecoder::GetDecodedValue(const std::array<int, BARS_IN_MODULE>& moduleBitCount)
 {
-	int decodedValue = GetDecodedCodewordValue(SampleBitCounts(moduleBitCount));
+	int decodedValue = GetDecodedCodewordValue(moduleBitCount);
 	if (decodedValue != -1) {
 		return decodedValue;
 	}

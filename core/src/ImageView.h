@@ -41,9 +41,12 @@ constexpr inline int BlueIndex(ImageFormat format) { return (static_cast<uint32_
 constexpr inline uint8_t RGBToLum(unsigned r, unsigned g, unsigned b)
 {
 	// .299R + 0.587G + 0.114B (YUV/YIQ for PAL and NTSC),
-	// (306*R) >> 10 is approximately equal to R*0.299, and so on.
-	// 0x200 >> 10 is 0.5, it implements rounding.
-	return static_cast<uint8_t>((306 * r + 601 * g + 117 * b + 0x200) >> 10);
+	// Fixed-point 8-bit scaling for fastest possible auto-vectorization:
+	// 0.299 * 256 = 76.544  -> 77
+	// 0.587 * 256 = 150.272 -> 150
+	// 0.114 * 256 = 29.184  -> 29
+	// Note: 77 + 150 + 29 = 256 (exact)
+	return static_cast<uint8_t>((77 * r + 150 * g + 29 * b + 128) >> 8);
 }
 /// @endcond
 
@@ -173,15 +176,16 @@ public:
 class Image : public ImageView
 {
 	std::unique_ptr<uint8_t[]> _memory;
-	Image(std::unique_ptr<uint8_t[]>&& data, int w, int h, ImageFormat f)
-		: ImageView(data.get(), static_cast<int>(int64_t(w) * h * PixStride(f)), w, h, f), _memory(std::move(data))
-	{}
 
 public:
 	Image() = default;
 	Image(int w, int h, ImageFormat f = ImageFormat::Lum)
-		: Image(std::make_unique<uint8_t[]>(int64_t(std::max(0, w)) * std::max(0, h) * PixStride(f)), w, h, f)
-	{}
+		// Construct ImageView with a placeholder pointer to perform validation of dimensions before allocating memory.
+		: ImageView((uint8_t*)-1, static_cast<int>(int64_t(w) * h * PixStride(f)), w, h, f)
+	{
+		_memory = std::make_unique<uint8_t[]>(int64_t(w) * h * PixStride(f));
+		_data = _memory.get();
+	}
 };
 
 } // ZXing

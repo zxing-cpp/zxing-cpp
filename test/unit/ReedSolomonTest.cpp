@@ -214,6 +214,14 @@ TEST(ReedSolomonTest, Over)
 	ASSERT_LE(n, 255);
 }
 
+TEST(ReedSolomonTest, RejectExcessErrors)
+{
+	// Create a data block that exceeds the correction capability of the code (from #940-3)
+	auto cw = std::vector<uint8_t>{46, 49, 120, 70, 75, 239, 232, 44};
+
+	EXPECT_FALSE(rs::decode(GetGF2n(RSField::DataMatrix), cw, 5));
+}
+
 TEST(ReedSolomonTest, DataMatrix)
 {
 	// real life test cases

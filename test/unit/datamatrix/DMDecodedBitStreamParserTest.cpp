@@ -120,6 +120,18 @@ TEST(DMDecodeTest, C40AndTextShiftUpper)
 }
 #endif // ZXING_ENABLE_UNICODE
 
+TEST(DMDecodeTest, InvalidC40TextX12Values)
+{
+	EXPECT_EQ(parse({230, 0, 0}).error(), Error::Format);
+	EXPECT_EQ(parse({239, 0, 0}).error(), Error::Format);
+	EXPECT_EQ(parse({238, 0, 0}).error(), Error::Format);
+
+	// C40/Text shift 1 and C40 shift 3 reject values outside 0..31.
+	EXPECT_EQ(parse({230, 5, 4}).error(), Error::Format); // C40 Shift 1, value 32
+	EXPECT_EQ(parse({230, 17, 252}).error(), Error::Format); // C40 Shift 3, value 35
+	EXPECT_EQ(parse({239, 5, 4}).error(), Error::Format); // Text Shift 1, value 32
+}
+
 TEST(DMDecodeTest, X12)
 {
 	EXPECT_EQ(decode({238, 89, 233, 14, 192, 100, 207, 44, 31, 67}), L"ABC>ABC123>AB");

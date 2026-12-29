@@ -125,7 +125,7 @@ static int FindMinimums(const std::array<int, 6>& intCharCounts, int min, std::a
 	return min;
 }
 
-static int LookAheadTest(const std::string& msg, size_t startpos, int currentMode)
+static int LookAheadTestIntern(const std::string& msg, size_t startpos, int currentMode)
 {
 	if (startpos >= msg.length()) {
 		return currentMode;
@@ -291,6 +291,26 @@ static int LookAheadTest(const std::string& msg, size_t startpos, int currentMod
 	}
 }
 
+static int LookAheadTest(const std::string& msg, size_t startpos, int currentMode)
+{
+	int newMode = LookAheadTestIntern(msg, startpos, currentMode);
+	if (newMode == X12_ENCODATION) {
+		for (size_t i = startpos; i < std::min(startpos + 3, msg.length()); ++i) {
+			if (!IsNativeX12(static_cast<uint8_t>(msg[i]))) {
+				return ASCII_ENCODATION;
+			}
+		}
+	}
+	else if (newMode == EDIFACT_ENCODATION) {
+		for (size_t i = startpos; i < std::min(startpos + 4, msg.length()); ++i) {
+			if (!IsNativeEDIFACT(static_cast<uint8_t>(msg[i]))) {
+				return ASCII_ENCODATION;
+			}
+		}
+	}
+	return newMode;
+}
+
 static std::string ToHexString(int c)
 {
 	const char* digits = "0123456789abcdef";
@@ -436,6 +456,11 @@ namespace C40Encoder {
 	*/
 	static void HandleEOD(EncoderContext& context, std::string& buffer)
 	{
+		if (buffer.empty()) {
+			context.setNewEncoding(ASCII_ENCODATION);
+			return;
+		}
+
 		int unwritten = (Size(buffer) / 3) * 2;
 		int rest = Size(buffer) % 3;
 
@@ -494,9 +519,17 @@ namespace C40Encoder {
 				std::string removed;
 				if ((buffer.length() % 3) == 2 && available != 2) {
 					lastCharSize = BacktrackOneCharacter(context, buffer, removed, lastCharSize, encodeChar);
+					unwritten = narrow_cast<int>(buffer.length() / 3) * 2;
+					curCodewordCount = context.codewordCount() + unwritten;
+					symbolInfo = context.updateSymbolInfo(curCodewordCount);
+					available = symbolInfo->dataCapacity() - curCodewordCount;
 				}
-				while ((buffer.length() % 3) == 1 && ((lastCharSize <= 3 && available != 1) || lastCharSize > 3)) {
+				while ((buffer.length() % 3) == 1 && (lastCharSize > 1 || available != 1)) {
 					lastCharSize = BacktrackOneCharacter(context, buffer, removed, lastCharSize, encodeChar);
+					unwritten = narrow_cast<int>(buffer.length() / 3) * 2;
+					curCodewordCount = context.codewordCount() + unwritten;
+					symbolInfo = context.updateSymbolInfo(curCodewordCount);
+					available = symbolInfo->dataCapacity() - curCodewordCount;
 				}
 				break;
 			}
@@ -647,6 +680,30 @@ namespace X12Encoder {
 
 namespace EdifactEncoder {
 
+	static int GetRemainingAsciiCodewordCount(EncoderContext& context)
+	{
+		const auto& message = context.message();
+		int end = context.currentPos() + context.remainingCharacters();
+		int codewords = 0;
+		int i = context.currentPos();
+		while (i < end && codewords <= 2) {
+			int c = message[i] & 0xff;
+			if (i + 1 < end && IsDigit(c) && IsDigit(message[i + 1] & 0xff)) {
+				codewords++;
+				i += 2;
+			}
+			else if (IsExtendedASCII(c)) {
+				codewords += 2;
+				i++;
+			}
+			else {
+				codewords++;
+				i++;
+			}
+		}
+		return codewords;
+	}
+
 	static void EncodeChar(int c, std::string& sb)
 	{
 		if (c >= ' ' && c <= '?') {
@@ -705,11 +762,11 @@ namespace EdifactEncoder {
 				int codewordCount = context.codewordCount();
 				auto symbolInfo = context.updateSymbolInfo(codewordCount);
 				int available = symbolInfo->dataCapacity() - codewordCount;
-				int remaining = context.remainingCharacters();
+				int remainingCodewords = GetRemainingAsciiCodewordCount(context);
 				// The following two lines are a hack inspired by the 'fix' from https://sourceforge.net/p/barcode4j/svn/221/
-				if (remaining > available)
-					available = context.updateSymbolInfo(codewordCount+1)->dataCapacity() - codewordCount;
-				if (remaining <= available && available <= 2) {
+				if (remainingCodewords > available)
+					available = context.updateSymbolInfo(codewordCount + remainingCodewords)->dataCapacity() - codewordCount;
+				if (remainingCodewords <= available && available <= 2) {
 					return; //No unlatch
 				}
 			}

@@ -57,7 +57,7 @@ jobs:
           name: 'artifact-wasm'
 
   build-docs:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v6
@@ -65,7 +65,7 @@ jobs:
           submodules: true
 
       - name: Install dependencies
-        run: brew install doxygen
+        run: sudo apt-get update && sudo apt-get install -y doxygen
 
       - name: Configure
         run: cmake -S . -B build -DZXING_DOXYGEN=ON

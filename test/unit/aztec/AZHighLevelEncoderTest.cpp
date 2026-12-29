@@ -47,6 +47,9 @@ namespace {
 
 TEST(AZHighLevelEncoderTest, HighLevelEncode)
 {
+	TestHighLevelEncodeString("A\"B",
+		// 'A'  P/S   '"'   'B'
+		"...X. ..... ..XXX ...XX");
 	TestHighLevelEncodeString("A. b.",
 		// 'A'  P/S   '. ' L/L    b    D/L    '.'
 		"...X. ..... ...XX XXX.. ...XX XXXX. XX.X");

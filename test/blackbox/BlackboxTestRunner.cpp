@@ -347,15 +347,17 @@ static void runBlackBoxTestDirectory(const fs::path& directory)
 	for (auto mode : {TestMode::Slow, TestMode::Fast, TestMode::Pure}) {
 		auto startTime = std::chrono::steady_clock::now();
 #ifndef PRINT_DEBUG
-		auto futures = std::vector<std::future<void>>{};
-		for (auto& test : tests)
-			futures.push_back(std::async(std::launch::async, [&] { test.run(mode); }));
-		for (auto& f : futures)
-			f.get();
-#else
+		if (getenv("NO_THREADS") == 0) {
+			auto futures = std::vector<std::future<void>>{};
+			for (auto& test : tests)
+				futures.push_back(std::async(std::launch::async, [&] { test.run(mode); }));
+			for (auto& f : futures)
+				f.get();
+		} else
+#endif
 		for (auto& test : tests)
 			test.run(mode);
-#endif
+
 		int decodeTime = timeSince(startTime);
 		std::array<int, 4> numFound{};
 
