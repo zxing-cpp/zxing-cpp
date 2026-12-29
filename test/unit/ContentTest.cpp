@@ -119,6 +119,14 @@ TEST(ContentTest, GuessEncoding)
 		expectEncoding("\x81\x7F", CharacterSet::ISO8859_1);
 		expectEncoding("\x81", CharacterSet::ISO8859_1);
 		expectEncoding("\xF0\x40\xF1\x40\xF2\x40", CharacterSet::ISO8859_1);
+
+		// Invalid UTF-8 sequences must not be guessed as UTF-8.
+		expectEncoding("\xC0\x80", CharacterSet::ISO8859_1);
+		expectEncoding("\xC1\xBF", CharacterSet::ISO8859_1);
+		expectEncoding("\xE0\x80\x80", CharacterSet::ISO8859_1);
+		expectEncoding("\xED\xA0\x80", CharacterSet::ISO8859_1);
+		expectEncoding("\xF4\x90\x80\x80", CharacterSet::ISO8859_1);
+		expectEncoding("\xF5\x80\x80\x80", CharacterSet::ISO8859_1);
 	}
 }
 #endif // defined(ZXING_READERS) || defined(ZXING_USE_ZINT)
