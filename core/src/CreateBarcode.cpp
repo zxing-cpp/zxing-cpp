@@ -106,7 +106,8 @@ static int ParseECLevel(int symbology, std::string_view s)
 		if ((res = IndexOf(EC_LABELS_QR, s)) != -1)
 			return res + 1;
 
-	if (std::from_chars(s.data(), s.data() + s.size() - (s.back() == '%'), res).ec != std::errc{})
+	// -1 selects the zint default
+	if (std::from_chars(s.data(), s.data() + s.size() - (s.back() == '%'), res).ec != std::errc{} || res < -1)
 		throw std::invalid_argument(StrCat("Invalid ecLevel: '", s, "'"));
 
 	auto findClosestECLevel = [](const std::vector<int>& list, int val) {
@@ -265,11 +266,9 @@ zint_symbol* CreatorOptions::zint() const
 {
 	using enum BarcodeFormat;
 
-	auto& zint = d->zint;
-
-	if (!zint) {
+	if (!d->zint) {
 //		log_l("zint version: %d, sizeof(zint_symbol): %ld, options: %s", ZBarcode_Version(), sizeof(zint_symbol), options().c_str());
-		zint.reset(ZBarcode_Create());
+		unique_zint_symbol zint(ZBarcode_Create()); // only stored in d if there is no error below
 
 		switch (format()) {
 #define X(NAME, SYM, VAR, FLAGS, ZINT, ENABLED, HRI) \
@@ -298,14 +297,19 @@ zint_symbol* CreatorOptions::zint() const
 		if (auto val = rows(); val && format() & (DataBarExpStk | PDF417))
 			zint->option_3 = *val;
 
-		if (auto val = dataMask(); val && format() & (QRCode | MicroQRCode))
+		if (auto val = dataMask(); val && format() & (QRCode | MicroQRCode)) {
+			if (*val < -1 || *val > (format() == MicroQRCode ? 3 : 7)) // -1 selects the best one
+				throw std::invalid_argument(StrCat("Invalid dataMask: '", std::to_string(*val), "'"));
 			zint->option_3 = (zint->option_3 & 0xFF) | (*val + 1) << 8;
+		}
 
 		if (format() == DataMatrix)
 			zint->option_3 = (forceSquare() ? DM_SQUARE : DM_DMRE) | DM_ISO_144;
+
+		d->zint = std::move(zint);
 	}
 
-	return zint.get();
+	return d->zint.get();
 }
 
 #define CHECK_WARN(ZINT_CALL, WARN) \
@@ -317,7 +321,8 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 	if (!data || size < 1)
 		throw std::invalid_argument("Can not create a barcode from NULL or empty data");
 
-	auto zint = opts.zint();
+	opts.zint();
+	auto zint = std::move(opts.d->zint); // make sure it is not used again after an error
 
 	zint->input_mode = mode == UNICODE_MODE && opts.gs1() && (opts.format() & BarcodeFormat::AllGS1) ? GS1_MODE : mode;
 	if (mode == UNICODE_MODE && static_cast<const char*>(data)[0] != '[')
@@ -333,7 +338,7 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 			if (auto cs = CharacterSetFromString(*eci); cs != CharacterSet::Unknown) {
 				zint->eci = static_cast<int>(ToECI(cs));
 			} else if (std::all_of(eci->begin(), eci->end(), IsDigit<char>)) {
-				zint->eci = std::stoi(*eci);
+				zint->eci = FromString<int>(*eci);
 			}
 		} else if (mode == DATA_MODE) {
 			zint->eci = static_cast<int>(ECI::Binary);
@@ -348,7 +353,7 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 		zint->symbology = BARCODE_TELEPEN_NUM;
 
 	int warning;
-	CHECK_WARN(ZBarcode_Encode_and_Buffer(zint, (uint8_t*)data, size, 0), warning);
+	CHECK_WARN(ZBarcode_Encode_and_Buffer(zint.get(), (uint8_t*)data, size, 0), warning);
 
 #if 0 // use ReadBarcode to create Barcode object
 	auto buffer = std::vector<uint8_t>(zint->bitmap_width * zint->bitmap_height);
@@ -389,7 +394,7 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 	content.symbology = SymbologyIdentifierZint2ZXing(opts, content.bytes);
 
 	DecoderResult decRes(std::move(content));
-	decRes.setEcLevel(ECLevelZint2ZXing(zint));
+	decRes.setEcLevel(ECLevelZint2ZXing(zint.get()));
 	decRes.setReaderInit(zint->output_options & READER_INIT);
 	auto bits = BitMatrix(zint->bitmap_width, zint->bitmap_height);
 	std::transform(zint->bitmap, zint->bitmap + zint->bitmap_width * zint->bitmap_height, bits.row(0).begin(),
@@ -400,7 +405,7 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 	auto res = MatrixBarcode(std::move(decRes), {std::move(bits), Rectangle<PointI>(left, top, width, height)}, opts.format());
 #endif
 
-	res.zint = std::move(opts.d->zint);
+	res.zint = std::move(zint);
 
 	return res;
 }
