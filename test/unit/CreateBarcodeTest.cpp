@@ -519,8 +519,12 @@ TEST(CreateBarcodeTest, ReadEANUPCAddOn)
 		ASSERT_EQ(res.size(), 1);
 		EXPECT_EQ(res[0].extra("EanAddOn"), addOn);
 
-		// the search starts in the middle, which is above the add-on
-		EXPECT_EQ(ReadBarcode(ImageView(image).cropped(0, 0, image.width(), 3 * 11), opts).extra("EanAddOn"), addOn);
+		// the search starts in the middle, which is above the add-on, and ReadBarcode() returns the first symbol it finds
+		auto top = ImageView(image).cropped(0, 0, image.width(), 3 * 11);
+		res = ReadBarcodes(top, opts);
+		ASSERT_EQ(res.size(), 1);
+		EXPECT_EQ(res[0].extra("EanAddOn"), addOn);
+		EXPECT_EQ(ReadBarcode(top, opts).extra("EanAddOn"), "");
 
 		// change the add-on such that it is only readable in the downscaled or only in the original image
 		image = create(std::string(text) + addOn, format, WriterOptions().scale(6));

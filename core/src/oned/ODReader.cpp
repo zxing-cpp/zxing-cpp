@@ -75,7 +75,7 @@ Reader::~Reader() = default;
 * image if "trying harder".
 */
 BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, const BinaryBitmap& image, bool tryHarder,
-						 bool rotate, bool isPure, int maxSymbols, int minLineCount, bool returnErrors, bool readAddOn)
+						 bool rotate, bool isPure, int maxSymbols, int minLineCount, bool returnErrors)
 {
 	BarcodesData res;
 
@@ -103,15 +103,6 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 	// Many lines may miss the add-on of an EAN/UPC symbol, as its bars are shorter. In known cases, a correct one was nearly
 	// always found on 25% of the lines or more, one that was cut off by the image border and therefore misread on 15% or less.
 	auto score = [](const BarcodeData& r) { return r.lineCount * (r.hasAddOn() ? 4 : 1); };
-
-	auto isDone = [&](const BarcodeData& r) {
-		if (r.lineCount < minLineCount)
-			return false;
-		if (!readAddOn || !(r.format & BarcodeFormat::EANUPC))
-			return true;
-		// the symbol may still turn up with its add-on on another line
-		return r.hasAddOn() && std::ranges::none_of(res, [&](auto&& o) { return r.differsInAddOn(o) && score(r) <= score(o); });
-	};
 
 	PatternRow bars;
 	bars.reserve(128); // e.g. EAN-13 has 59 bars/spaces
@@ -224,7 +215,9 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 							}
 						}
 
-						if (maxSymbols && std::ranges::count_if(res, isDone) == maxSymbols) {
+						if (maxSymbols && Reduce(res, 0, [&](int s, const BarcodeData& r) {
+											  return s + (r.lineCount >= minLineCount);
+										  }) == maxSymbols) {
 							goto out;
 						}
 					}
@@ -256,9 +249,6 @@ out:
 
 	std::erase_if(res, [](auto&& r) { return r.format == BarcodeFormat::None; });
 
-	if (maxSymbols && Size(res) > maxSymbols)
-		res.resize(maxSymbols);
-
 #ifdef PRINT_DEBUG
 	static int i = 0;
 	SaveAsPBM(dbg, (rotate ? "od-log-r" : "od-log") + std::to_string(i++) + ".pnm");
@@ -269,12 +259,11 @@ out:
 
 BarcodesData Reader::read(const BinaryBitmap& image, int maxSymbols) const
 {
-	bool readAddOn = _opts.eanAddOnSymbol() == EanAddOnSymbol::Read && !_opts.isPure();
-	auto resH = DoDecode(_readers, image, _opts.tryHarder(), false, _opts.isPure(), maxSymbols, _opts.minLineCount(),
-						 _opts.returnErrors(), readAddOn);
+	auto resH =
+		DoDecode(_readers, image, _opts.tryHarder(), false, _opts.isPure(), maxSymbols, _opts.minLineCount(), _opts.returnErrors());
 	if ((!maxSymbols || Size(resH) < maxSymbols) && _opts.tryRotate()) {
 		auto resV = DoDecode(_readers, image, _opts.tryHarder(), true, _opts.isPure(), maxSymbols - Size(resH),
-								 _opts.minLineCount(), _opts.returnErrors(), readAddOn);
+								 _opts.minLineCount(), _opts.returnErrors());
 		resH.insert(resH.end(), std::make_move_iterator(resV.begin()), std::make_move_iterator(resV.end()));
 	}
 	return resH;

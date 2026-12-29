@@ -1,0 +1,8 @@
+[[symbol]]
+TextPlain = "002701100695102601"
+
+# too few lines show the complete add-on
+[[symbol]]
+Identifier = "]E0"
+TextPlain = "0027011006951"
+find = "fh"
