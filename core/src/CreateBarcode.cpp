@@ -67,6 +67,7 @@ ZX_PROPERTY(std::string, options)
 ZX_RO_PROPERTY(std::string, ecLevel);
 ZX_RO_PROPERTY(std::string, eci);
 ZX_RO_PROPERTY(bool, gs1);
+ZX_RO_PROPERTY(bool, gs1NoCheck);
 ZX_RO_PROPERTY(bool, readerInit);
 ZX_RO_PROPERTY(bool, forceSquare);
 ZX_RO_PROPERTY(bool, extraEscapeMode);
@@ -325,6 +326,8 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 	auto zint = std::move(opts.d->zint); // make sure it is not used again after an error
 
 	zint->input_mode = mode == UNICODE_MODE && opts.gs1() && (opts.format() & BarcodeFormat::AllGS1) ? GS1_MODE : mode;
+	if (opts.gs1NoCheck())
+		zint->input_mode |= GS1NOCHECK_MODE;
 	if (mode == UNICODE_MODE && static_cast<const char*>(data)[0] != '[')
 		zint->input_mode |= GS1PARENS_MODE;
 	if (opts.extraEscapeMode())

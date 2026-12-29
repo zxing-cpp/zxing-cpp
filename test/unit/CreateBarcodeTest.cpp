@@ -312,6 +312,9 @@ TEST(CreateBarcodeTest, ZintISO8859_1)
 
 TEST(CreateBarcodeTest, ZintGS1)
 {
+	EXPECT_THROW(CreateBarcodeFromText("[01]0123", {DataMatrix, "gs1"}), std::invalid_argument);
+	EXPECT_TRUE(CreateBarcodeFromText("[01]0123", {DataMatrix, "gs1, gs1NoCheck"}).isValid());
+
 	check(__LINE__, "(01)12345678901231(20)12", {Aztec, "GS1"}, "]z1", "01123456789012312012",
 		  "30 31 31 32 33 34 35 36 37 38 39 30 31 32 33 31 32 30 31 32", false, "]z4\\00002601123456789012312012",
 		  "5D 7A 31 30 31 31 32 33 34 35 36 37 38 39 30 31 32 33 31 32 30 31 32", "(01)12345678901231(20)12", "GS1",
