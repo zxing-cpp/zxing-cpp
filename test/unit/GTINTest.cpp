@@ -72,27 +72,35 @@ TEST(GTINTest, CountryIdentifierEAN13)
 	EXPECT_EQ(LookupCountryIdentifier("9586602301468 51299"), "MO");
 
 	// Additions/updates
+	EXPECT_EQ(LookupCountryIdentifier("3810102301465"), "XK");
 	EXPECT_EQ(LookupCountryIdentifier("3890102301467"), "ME");
-	//EXPECT_EQ(LookupCountryIdentifier("3900102301463"), "XK"); // Kosovo according to Wikipedia - awaiting GS1 confirmation
 	EXPECT_EQ(LookupCountryIdentifier("4700102301468"), "KG");
 	EXPECT_EQ(LookupCountryIdentifier("4830102301462"), "TM");
 	EXPECT_EQ(LookupCountryIdentifier("4880102301467"), "TJ");
 	EXPECT_EQ(LookupCountryIdentifier("5210102301461"), "GR");
 	EXPECT_EQ(LookupCountryIdentifier("5300102301469"), "AL");
 	EXPECT_EQ(LookupCountryIdentifier("6040102301463"), "SN");
+	EXPECT_EQ(LookupCountryIdentifier("6050102301462"), "UG");
+	EXPECT_EQ(LookupCountryIdentifier("6060102301461"), "AO");
+	EXPECT_EQ(LookupCountryIdentifier("6070102301460"), "OM");
 	EXPECT_EQ(LookupCountryIdentifier("6150102301469"), "NG");
 	EXPECT_EQ(LookupCountryIdentifier("6170102301467"), "CM");
 	EXPECT_EQ(LookupCountryIdentifier("6200102301461"), "TZ");
 	EXPECT_EQ(LookupCountryIdentifier("6230102301468"), "BN");
 	EXPECT_EQ(LookupCountryIdentifier("6300102301468"), "QA");
 	EXPECT_EQ(LookupCountryIdentifier("6310102301467"), "NA");
+	EXPECT_EQ(LookupCountryIdentifier("6320102301466"), "RW");
+	EXPECT_EQ(LookupCountryIdentifier("6800102301463"), "CN");
+	EXPECT_EQ(LookupCountryIdentifier("6810102301462"), "CN");
 	EXPECT_EQ(LookupCountryIdentifier("6990102301461"), "CN");
 	EXPECT_EQ(LookupCountryIdentifier("7710102301464"), "CO");
 	EXPECT_EQ(LookupCountryIdentifier("7780102301467"), "AR");
 	EXPECT_TRUE(LookupCountryIdentifier("7850102301467").empty());
 	EXPECT_EQ(LookupCountryIdentifier("8600102301467"), "RS");
+	EXPECT_EQ(LookupCountryIdentifier("8810102301460"), "KR");
 	EXPECT_EQ(LookupCountryIdentifier("8830102301468"), "MM");
 	EXPECT_EQ(LookupCountryIdentifier("8840102301467"), "KH");
+	EXPECT_EQ(LookupCountryIdentifier("8870102301464"), "LA");
 	EXPECT_EQ(LookupCountryIdentifier("9400102301462"), "NZ");
 }
 
@@ -174,7 +182,7 @@ TEST(GTINTest, CountryIdentifierEAN8)
 	// From test/samples/ean8-*/
 	EXPECT_EQ(LookupCountryIdentifier("48512343", format), "AM");
 	EXPECT_EQ(LookupCountryIdentifier("12345670", format), "US");
-	EXPECT_TRUE(LookupCountryIdentifier("67678983", format).empty()); // 650-689 unassigned
+	EXPECT_TRUE(LookupCountryIdentifier("67678983", format).empty()); // 650-679 unassigned
 	EXPECT_EQ(LookupCountryIdentifier("80674313", format), "IT");
 	EXPECT_EQ(LookupCountryIdentifier("59001270", format), "PL");
 	EXPECT_EQ(LookupCountryIdentifier("50487066", format), "GB");
