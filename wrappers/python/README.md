@@ -47,6 +47,9 @@ view = zxingcpp.ImageView(memoryview(img), width, height, zxingcpp.ImageFormat.R
 barcodes = zxingcpp.read_barcodes(view)
 ```
 
+`memoryview(view)` preserves the image shape and strides. Its `nbytes` reports the logical pixel data size,
+excluding row padding, and `tobytes()` copies those pixels into a contiguous byte string.
+
 ### Writing barcodes
 
 ```python

@@ -232,6 +232,24 @@ class TestReadWrite(unittest.TestCase):
 		res = zxingcpp.read_barcode(mv, format)
 		self.check_res(res, format, text)
 
+	def test_padded_image_view_buffer_protocol(self):
+		for channels, image_format in [(1, zxingcpp.ImageFormat.Lum), (3, zxingcpp.ImageFormat.RGB)]:
+			with self.subTest(channels=channels):
+				width, height = 3, 2
+				row_stride = width * channels + 5
+				data = bytes(range(row_stride * height))
+				view = zxingcpp.ImageView(
+					memoryview(data), width, height, image_format, row_stride=row_stride
+				)
+				mv = memoryview(view)
+				expected = b"".join(
+					data[row * row_stride:row * row_stride + width * channels] for row in range(height)
+				)
+
+				self.assertEqual(mv.nbytes, width * height * channels)
+				self.assertEqual(mv.tobytes(), expected)
+				self.assertEqual(mv.strides[0], row_stride)
+
 
 if __name__ == '__main__':
 	unittest.main()
