@@ -28,7 +28,7 @@ bool operator<(const CountryId& lhs, const CountryId& rhs)
 	return lhs.last < rhs.last;
 }
 
-// https://www.gs1.org/standards/id-keys/company-prefix (as of 7 Feb 2022)
+// https://www.gs1.org/standards/id-keys/company-prefix (as of 30 Dec 2026)
 // and https://en.wikipedia.org/wiki/List_of_GS1_country_codes
 static const CountryId COUNTRIES[] = {
 	// clang-format off
@@ -38,11 +38,11 @@ static const CountryId COUNTRIES[] = {
 	{100, 139, "US"},
 	{300, 379, "FR"}, // France (and Monaco according to Wikipedia)
 	{380, 380, "BG"}, // Bulgaria
+	{381, 381, "XK"}, // Kosovo
 	{383, 383, "SI"}, // Slovenia
 	{385, 385, "HR"}, // Croatia
 	{387, 387, "BA"}, // Bosnia and Herzegovina
 	{389, 389, "ME"}, // Montenegro
-	//{390, 390, "XK"}, // (Kosovo according to Wikipedia, unsourced)
 	{400, 440, "DE"}, // Germany
 	{450, 459, "JP"}, // Japan
 	{460, 469, "RU"}, // Russia
@@ -83,6 +83,9 @@ static const CountryId COUNTRIES[] = {
 	{600, 601, "ZA"}, // South Africa
 	{603, 603, "GH"}, // Ghana
 	{604, 604, "SN"}, // Senegal
+	{605, 605, "UG"}, // Uganda
+	{606, 606, "AO"}, // Angola
+	{607, 607, "OM"}, // Oman
 	{608, 608, "BH"}, // Bahrain
 	{609, 609, "MU"}, // Mauritius
 	{611, 611, "MA"}, // Morocco
@@ -95,7 +98,7 @@ static const CountryId COUNTRIES[] = {
 	{620, 620, "TZ"}, // Tanzania
 	{621, 621, "SY"}, // Syria
 	{622, 622, "EG"}, // Egypt
-	{623, 623, "BN"}, // Brunei
+	{623, 623, "BN"}, // Brunei (no longer listed by GS1)
 	{624, 624, "LY"}, // Libya
 	{625, 625, "JO"}, // Jordan
 	{626, 626, "IR"}, // Iran
@@ -104,7 +107,9 @@ static const CountryId COUNTRIES[] = {
 	{629, 629, "AE"}, // United Arab Emirates
 	{630, 630, "QA"}, // Qatar
 	{631, 631, "NA"}, // Namibia
+	{632, 632, "RW"}, // Rwanda
 	{640, 649, "FI"}, // Finland
+	{680, 681, "CN"}, // China
 	{690, 699, "CN"}, // China
 	{700, 709, "NO"}, // Norway
 	{729, 729, "IL"}, // Israel
@@ -139,10 +144,11 @@ static const CountryId COUNTRIES[] = {
 	{867, 867, "KP"}, // North Korea
 	{868, 869, "TR"}, // Turkey
 	{870, 879, "NL"}, // Netherlands
-	{880, 880, "KR"}, // South Korea
+	{880, 881, "KR"}, // South Korea
 	{883, 883, "MM"}, // Myanmar
 	{884, 884, "KH"}, // Cambodia
 	{885, 885, "TH"}, // Thailand
+	{887, 887, "LA"}, // Laos
 	{888, 888, "SG"}, // Singapore
 	{890, 890, "IN"}, // India
 	{893, 893, "VN"}, // Vietnam
