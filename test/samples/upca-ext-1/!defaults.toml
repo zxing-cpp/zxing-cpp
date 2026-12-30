@@ -1,5 +1,5 @@
 Identifier = "]E3"
 
 formats = "upca"
-eanAddOnSymbol = "require"
+eanAddOnSymbol = "read"
 find = "sh fh"

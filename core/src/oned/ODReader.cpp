@@ -100,6 +100,10 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 		minLineCount = std::min(minLineCount, height);
 	std::vector<int> checkRows;
 
+	// Many lines may miss the add-on of an EAN/UPC symbol, as its bars are shorter. In known cases, a correct one was nearly
+	// always found on 25% of the lines or more, one that was cut off by the image border and therefore misread on 15% or less.
+	auto score = [](const BarcodeData& r) { return r.lineCount * (r.hasAddOn() ? 4 : 1); };
+
 	PatternRow bars;
 	bars.reserve(128); // e.g. EAN-13 has 59 bars/spaces
 
@@ -237,7 +241,11 @@ out:
 	// if symbols overlap or contradict each other, remove the weaker one
 	for (auto a = res.begin(); a != res.end(); ++a)
 		for (auto b = std::next(a); b != res.end(); ++b)
-			if (HaveIntersectingBoundingBoxes(a->position, b->position))
+			if (a->differsInAddOn(*b)) {
+				if (score(*a) < score(*b))
+					std::swap(*a, *b);
+				*b = BarcodeData();
+			} else if (HaveIntersectingBoundingBoxes(a->position, b->position))
 				*(a->lineCount < b->lineCount ? a : b) = BarcodeData();
 			else if (a->isContradictedBy(*b, true))
 				*a = BarcodeData();
