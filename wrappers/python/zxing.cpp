@@ -63,7 +63,7 @@ static int ImageView_getbuffer(PyObject* obj, Py_buffer* view, int /*flags*/)
 	auto* info = new ImageViewPyBufferInfo{{iv.height(), iv.width(), PixStride(iv.format())}, {iv.rowStride(), iv.pixStride(), 1}};
 	view->obj = obj;
 	view->buf = const_cast<uint8_t*>(iv.data());
-	view->len = iv.rowStride() * iv.height();
+	view->len = info->shape[0] * info->shape[1] * info->shape[2];
 	view->itemsize = sizeof(uint8_t);
 	view->readonly = true;
 	view->ndim = iv.format() == ImageFormat::Lum ? 2 : 3;
