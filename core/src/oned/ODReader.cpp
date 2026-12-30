@@ -226,8 +226,13 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 	}
 
 out:
-	// remove all symbols with insufficient line count
-	std::erase_if(res, [&](auto&& r) { return r.lineCount < minLineCount; });
+	// remove all symbols with insufficient line count and all UPCE symbols without addon that are too thin (often found inside
+	// tilted EAN-13)
+	if (minLineCount > 1)
+		std::erase_if(res, [&](auto&& r) {
+			return r.lineCount < minLineCount
+				   || (r.format == BarcodeFormat::UPCE && Size(r.content.bytes) == 13 && AspectRatio(r.position) > 40);
+		});
 
 	// if symbols overlap or contradict each other, remove the weaker one
 	for (auto a = res.begin(); a != res.end(); ++a)

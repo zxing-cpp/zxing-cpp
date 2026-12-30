@@ -213,6 +213,14 @@ Quadrilateral<PointT> Blend(const Quadrilateral<PointT>& a, const Quadrilateral<
 	return res;
 }
 
+template <typename PointT>
+double AspectRatio(const Quadrilateral<PointT>& q)
+{
+	auto height = distance((PointF(q[0]) + PointF(q[1])) / 2, (PointF(q[2]) + PointF(q[3])) / 2);
+	auto width = distance((PointF(q[1]) + PointF(q[2])) / 2, (PointF(q[3]) + PointF(q[0])) / 2);
+	return width / height;
+}
+
 #endif
 
 } // ZXing

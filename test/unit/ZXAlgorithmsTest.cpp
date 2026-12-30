@@ -44,6 +44,18 @@ TEST(ZXAlgorithmsTest, PerspectiveTransformRow)
 	}
 }
 
+TEST(ZXAlgorithmsTest, QuadrilateralAspectRatio)
+{
+	constexpr double expected = 10.0 / 6.0;
+	QuadrilateralF horizontal{{0, 0}, {10, 0}, {10, 6}, {0, 6}};
+	QuadrilateralF vertical{{0, 0}, {6, 0}, {6, 10}, {0, 10}};
+	QuadrilateralF rotated{{3.169873, -1.830127}, {11.830127, 3.169873}, {9.830127, 8.830127}, {1.169873, 3.830127}};
+
+	EXPECT_NEAR(AspectRatio(horizontal), expected, 1e-6);
+	EXPECT_NEAR(AspectRatio(vertical), 1 / expected, 1e-6);
+	EXPECT_NEAR(AspectRatio(rotated), expected, 1e-3);
+}
+
 TEST(ZXAlgorithmsTest, UpdateMinMax)
 {
 	int m = 10, M = 0;
